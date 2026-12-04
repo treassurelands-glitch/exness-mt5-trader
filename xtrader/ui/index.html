@@ -290,7 +290,12 @@ const pSettings=guard(async()=>{const d=await loadSettings();
   $("#main").innerHTML=`<h2>Settings</h2>${d.settings.risk_pct>2?`<div class="alert">Risk per trade above 2% is aggressive.</div>`:""}<div id="fs">${formFor(["Risk","Execution","Scanner","Terminal","AI"],d)}</div>
   <div class="card mt"><h3>External AI API key</h3><p class="help">${d.ai_key_secure?"Encrypted with Windows DPAPI (bound to your Windows user).":"Development build: stored obfuscated only."} The key is never shown again after saving. Market data about one setup is sent; no account number or balance is.</p>
   <div class="row"><input id="aiKey" type="password" placeholder="${d.ai_key_stored?"(a key is stored)":"API key"}" style="max-width:360px" autocomplete="off"><button class="btn" id="aiSave">Save key</button><button class="btn" id="aiClear">Remove key</button><button class="btn" id="aiTest">Test AI connection</button></div><pre id="aiOut" hidden></pre></div>
+  <div class="card mt"><h3>My 6 pairs</h3><p class="help">Limit the bot to XAUUSD, EURUSD, USDJPY, GBPUSD, AUDUSD and USDCAD (any Exness account suffix). Everything else is excluded from scanning and trading, and shown as "not_in_include_list" on Diagnostics. This changes only which symbols are scanned; every strategy rule and risk limit stays as it is.</p>
+  <div class="row"><button class="btn primary" id="p6">Use my 6 pairs only</button><button class="btn" id="pAll">Scan all tradable markets again</button><span class="help" id="pNow"></span></div></div>
   <div class="row mt"><button class="btn primary" id="sv">Save settings</button></div>`;
+  const SIX="XAUUSD,EURUSD,USDJPY,GBPUSD,AUDUSD,USDCAD";$("#pNow").textContent=d.settings.include_symbols?("Now scanning only: "+d.settings.include_symbols):"Now scanning all tradable markets";
+  const setSyms=v=>guard(async()=>{const r=await api("/api/settings",{body:{include_symbols:v,include_categories:"",max_symbols:0}});if(r&&r.ok===false)return;toast(v?"Now scanning only your 6 pairs":"Scanning all tradable markets");pSettings()});
+  $("#p6").onclick=setSyms(SIX);$("#pAll").onclick=setSyms("");
   $("#sv").onclick=()=>saveFrom($("#fs"));
   $("#aiSave").onclick=guard(async()=>{await api("/api/ai/key",{body:{key:$("#aiKey").value}});$("#aiKey").value="";toast("Key saved")});
   $("#aiClear").onclick=guard(async()=>{await api("/api/ai/key",{body:{key:""}});toast("Key removed")});

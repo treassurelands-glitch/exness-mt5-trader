@@ -180,3 +180,53 @@ def test_restricted_direction_symbols_gate_the_wrong_side(env):
     for side in ("BUY", "SELL"):
         assert e._execute(forced_decision(e, side=side), sp, e.broker.account(), e.server_now() - 5, 0) == "BLOCKED:symbol_side"
     assert b.sent_count == 0
+
+
+# ---------------------------------------------------------------- "my 6 pairs" include list with Exness account suffixes
+SIX = "XAUUSD,EURUSD,USDJPY,GBPUSD,AUDUSD,USDCAD"
+
+
+class SuffixBroker(SimBroker):
+    NAMES = ["XAUUSDm", "EURUSDm", "USDJPYm", "GBPUSDm", "AUDUSDm", "USDCADm",            # Standard-cent style suffix
+             "XAUUSD247m", "XAUAUDm", "EURUSDT", "EURUSDC", "USDCADx", "AUDUSDm.x", "GBPUSDz2", "EURGBPm", "BTCUSDm", "AAPLm"]
+
+    def connect(self, *a, **k):
+        r = super().connect(*a, **k)
+        for n in self.NAMES:
+            self.specs[n] = SymbolSpec(name=n, category="Standard", trade_mode="FULL", volume_step=0.01)
+        return r
+
+
+def test_my_six_pairs_match_with_or_without_suffix_and_nothing_else(env):
+    e, b = make_engine(env, SuffixBroker)
+    e.store.update({"include_symbols": SIX})
+    names = {s.name for s in e.universe()}
+    assert names == {"XAUUSDm", "EURUSDm", "USDJPYm", "GBPUSDm", "AUDUSDm", "USDCADm"}
+    r = e.universe_report
+    assert r["complete"] is False and r["label"].startswith("FILTERED")
+    ex = {x["symbol"]: x["reason"] for x in r["excluded"]}
+    for lookalike in ("XAUUSD247m", "XAUAUDm", "EURUSDT", "EURUSDC", "USDCADx", "AUDUSDm.x", "GBPUSDz2", "EURGBPm", "BTCUSDm", "AAPLm"):
+        assert ex[lookalike] == "not_in_include_list", lookalike
+
+
+def test_include_list_also_matches_unsuffixed_names_and_is_case_insensitive(env):
+    e, b = make_engine(env, SuffixBroker)
+    b.specs["EURUSD"] = SymbolSpec(name="EURUSD", category="Forex", trade_mode="FULL", volume_step=0.01)         # Pro-account style
+    e.refresh_symbols()
+    e.store.update({"include_symbols": "eurusd, XAUUSD"})
+    assert {s.name for s in e.universe()} == {"EURUSD", "EURUSDm", "XAUUSDm"}
+
+
+def test_exclude_list_uses_same_suffix_rule(env):
+    e, b = make_engine(env, SuffixBroker)
+    e.store.update({"include_symbols": SIX, "exclude_symbols": "XAUUSD"})
+    names = {s.name for s in e.universe()}
+    assert "XAUUSDm" not in names and len(names) == 5
+
+
+def test_scanner_only_scans_the_six_pairs(env):
+    e, b = make_engine(env, SuffixBroker)
+    e.store.update({"include_symbols": SIX})
+    e._checked.clear(); e.cache.clear(); e.scanner.clear()
+    e._scan(e.account)
+    assert set(e.scanner) == {"XAUUSDm", "EURUSDm", "USDJPYm", "GBPUSDm", "AUDUSDm", "USDCADm"}

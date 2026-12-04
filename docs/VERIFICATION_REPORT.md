@@ -4,7 +4,7 @@ Date: 2026-12-03. Environment: Linux cloud sandbox (no Windows, no MetaTrader 5 
 **Every "tested" statement below is against the offline simulator or a fake `MetaTrader5` module unless it says otherwise. None of it is a real MT5 test.**
 No REAL trading was performed or enabled. Strategy rules, indicator maths, risk defaults (1%), pages, backtester and installer architecture were not changed.
 
-Full suite: `python -m pytest tests` -> **171 passed** (including the slow replay test). No test was deleted or weakened.
+Full suite: `python -m pytest tests` -> **176 passed** (including the slow replay test). No test was deleted or weakened.
 
 | # | Item | Result | Evidence / limitation |
 |---|------|--------|------------------------|
@@ -47,4 +47,5 @@ Tell me to revert any of these.
 * The earlier copy fix made `.pill` text non-selectable, so State/Result/Excluded text copied as blank - corrected.
 * Added (approved) a read-only **Chart** page: closed candles, EMAs/SMA, hourly pivots, setup markers, bid/ask; `/api/chart` is token-protected and never places orders.
 * Chart now flows like MT5 (display only): the candle still forming is drawn live and bid/ask/price tag update about once a second via `/api/chart/live`; a full reload happens when a candle closes (or every 30 s). Signals and indicators still use closed candles only. Checked against the simulator in a headless browser (6 live polls in ~7 s, bid changing); real-terminal latency NOT TESTED.
+* Added (user request) a **'Use my 6 pairs only'** Settings button: include list XAUUSD, EURUSD, USDJPY, GBPUSD, AUDUSD, USDCAD, matched with or without one exact lowercase Exness suffix (m/c/z/r) - never a prefix match (EURUSD does not match EURUSDT or XAUUSD247m). Scanning/trading scope only; no strategy rule or risk limit changed. Simulator tests only; the real symbol names on the user's account (e.g. XAUUSDm) NOT TESTED beyond that rule.
 * Still NOT TESTED on the real terminal: that live setups now pass the gates and that a real DEMO order fills. No simulated result is claimed as an MT5 test.

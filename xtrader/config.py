@@ -102,8 +102,8 @@ class Settings:
     # ---- Scanner -------------------------------------------------------------------------
     scan_interval_s: int = F(5, "Scanner", "Scan cycle (s)", min=1, max=300)
     include_categories: str = F("", "Scanner", "Only categories (comma list, empty = all)", "Matched against the first path segment, e.g. Forex, Metals, Crypto, Indices.")
-    exclude_symbols: str = F("", "Scanner", "Exclude symbols (comma list)")
-    include_symbols: str = F("", "Scanner", "Only these symbols (comma list, empty = all)")
+    exclude_symbols: str = F("", "Scanner", "Exclude symbols (comma list)", "Names may be written with or without the Exness account suffix (m, c, z, r): EURUSD matches EURUSDm.")
+    include_symbols: str = F("", "Scanner", "Only these symbols (comma list, empty = all)", "Names may be written with or without the Exness account suffix (m, c, z, r): EURUSD matches EURUSDm. Use the 'My 6 pairs' button below to set the XAUUSD, EURUSD, USDJPY, GBPUSD, AUDUSD, USDCAD list.")
     max_symbols: int = F(0, "Scanner", "Max symbols scanned (0 = all tradable)", "Any non-zero value LIMITS the scan; the dashboard then shows LIMITED and never claims all markets are scanned.", min=0, max=5000)
     bars_primary: int = F(500, "Scanner", "History bars fetched per symbol", min=200, max=5000)
     # ---- External AI (optional) ----------------------------------------------------------
@@ -141,6 +141,17 @@ class Settings:
         if self.risk_pct > 2:
             pass  # allowed, UI warns
         return errs
+
+    @staticmethod
+    def symbol_matches(name: str, wanted: set) -> bool:
+        """Exact name, or the wanted base name plus ONE known Exness account suffix (m / c / z / r). Base name is case-insensitive; the suffix must be the exact lowercase letter.
+        Deliberately not a prefix match: EURUSD must never match EURUSDT or XAUUSD247m."""
+        n = name.lower()
+        for w in wanted:
+            w = w.lower()
+            if n == w or (n.startswith(w) and name[len(w):] in ("m", "c", "z", "r")):      # suffix itself is exact lowercase, as Exness uses it
+                return True
+        return False
 
     def csv_list(self, name: str) -> list[str]:
         return [x.strip() for x in str(getattr(self, name)).split(",") if x.strip()]

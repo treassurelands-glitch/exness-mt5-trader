@@ -143,3 +143,10 @@ def test_chart_live_returns_forming_candle_and_tick_without_touching_closed_data
     assert all(cd["t"] + tf_s <= e.server_now() for cd in full["candles"]), "closed list never contains the forming candle"
     c2 = c.get("/api/chart/live?symbol=NOPE", headers=H)
     assert c2.status_code == 502
+
+
+def test_six_pairs_setting_roundtrip_via_api(client):
+    c, e, b = client
+    r = c.post("/api/settings", headers=H, json={"include_symbols": "XAUUSD,EURUSD,USDJPY,GBPUSD,AUDUSD,USDCAD", "include_categories": "", "max_symbols": 0})
+    assert r.status_code == 200 and e.s.include_symbols.startswith("XAUUSD")
+    assert c.post("/api/settings", headers=H, json={"include_symbols": ""}).status_code == 200 and e.s.include_symbols == ""

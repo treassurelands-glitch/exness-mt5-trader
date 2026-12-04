@@ -430,9 +430,9 @@ class Engine:
                 tradable += 1
                 if cats and sp.category.lower() not in cats:
                     reason = "category_filter"
-                elif only and sp.name not in only:
+                elif only and not Settings.symbol_matches(sp.name, only):
                     reason = "not_in_include_list"
-                elif sp.name in excl:
+                elif excl and Settings.symbol_matches(sp.name, excl):
                     reason = "excluded_by_user"
             if reason:
                 excluded.append({"symbol": sp.name, "reason": reason, "category": sp.category})
