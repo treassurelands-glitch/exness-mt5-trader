@@ -1,0 +1,12 @@
+RISK DISCLOSURE - PLEASE READ
+
+Exness MT5 Trader is independent software. It is not made, endorsed or supported by Exness or MetaQuotes.
+
+* Trading leveraged products (forex, metals, indices, crypto CFDs) can lose more than you expect, quickly. You can lose all of your deposit.
+* This software does NOT promise or predict profit. Backtests are hypothetical simulations of past data and are not forecasts.
+* Automatic trading can place orders without you watching. Gaps, slippage, spread widening, broker rejections and connection problems can cause
+  losses larger than your configured risk per trade.
+* The software always starts in ANALYSIS ONLY mode. DEMO execution and REAL-money execution are enabled only by your own explicit action.
+  Test on a DEMO account for an extended period before considering REAL money.
+* You are solely responsible for every order placed on your account, for your settings, and for complying with the laws and broker terms that apply to you.
+* The software is provided "as is", without warranty of any kind.

@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exness MT5 Trader</title>
+<style>
+:root{--bg:#0f1318;--panel:#171d25;--panel2:#1d252f;--line:#2a3441;--text:#e6ebf1;--mute:#8b98a9;--accent:#4aa8ff;--ok:#2fbf71;--warn:#e8a93a;--bad:#ef5350;--real:#d32f2f;--demo:#1e9e5a;--sim:#6a7bd1;--off:#4a5666}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#f3f5f8;--panel:#fff;--panel2:#eef1f5;--line:#d9dfe7;--text:#18212b;--mute:#5d6b7c;--accent:#1769c2;--ok:#17854c;--warn:#b7791f;--bad:#c62828}}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+#banner{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:8px 16px;color:#fff;background:var(--off)}
+#banner.DEMO{background:var(--demo)}#banner.REAL{background:var(--real);animation:pulse 2s infinite}#banner.SIM{background:var(--sim)}
+@keyframes pulse{50%{filter:brightness(1.25)}}
+#banner .mode{font-weight:700;letter-spacing:.04em;font-size:15px}#banner .sub{opacity:.92;font-size:12.5px}
+#banner .sp{flex:1}
+.btn{border:1px solid var(--line);background:var(--panel2);padding:6px 12px;border-radius:7px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}.btn.primary{background:var(--accent);border-color:var(--accent);color:#04121f;font-weight:600}
+.btn.danger{background:var(--bad);border-color:var(--bad);color:#fff;font-weight:700}.btn.sm{padding:3px 8px;font-size:12px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+#emerg{background:#fff;color:#b71c1c;border:2px solid #b71c1c;font-weight:800}
+.shell{display:grid;grid-template-columns:190px 1fr;min-height:calc(100vh - 48px)}
+nav{background:var(--panel);border-right:1px solid var(--line);padding:10px 8px;display:flex;flex-direction:column;gap:2px}
+nav button{text-align:left;background:none;border:0;border-radius:7px;padding:8px 10px;cursor:pointer;color:var(--mute)}
+nav button.on{background:var(--panel2);color:var(--text);font-weight:600}
+main{padding:16px;min-width:0}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.card h3{margin:0 0 8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:600}
+.big{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}.mute{color:var(--mute)}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.mt{margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--mute);font-weight:600;font-size:12px;position:sticky;top:0;background:var(--panel)}tbody tr:hover{background:var(--panel2)}.card td{white-space:normal;word-break:break-word}.tw td{white-space:nowrap}.card table{table-layout:auto}tr.click{cursor:pointer}
+.tw{overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11.5px;font-weight:600;border:1px solid var(--line)}
+.pill.ACCEPTED,.pill.TRADED,.pill.ok{background:rgba(47,191,113,.16);color:var(--ok)}.pill.REJECTED,.pill.warn{background:rgba(232,169,58,.16);color:var(--warn)}.pill.ERROR,.pill.bad{background:rgba(239,83,80,.16);color:var(--bad)}
+.alert{padding:9px 12px;border-radius:8px;margin:0 0 8px;background:rgba(239,83,80,.13);border:1px solid var(--bad)}
+.note{padding:9px 12px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);color:var(--mute);font-size:13px}
+label{display:block;font-size:12px;color:var(--mute);margin:8px 0 2px}input,select,textarea{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:6px 8px}
+input[type=checkbox]{width:auto}.field{min-width:0}.field.chk{display:flex;align-items:center;gap:8px;padding-top:20px}.field.chk label{margin:0;color:var(--text)}
+.help{font-size:11.5px;color:var(--mute)}
+.form{display:grid;gap:4px 14px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;max-width:560px;width:92vw;padding:18px}dialog::backdrop{background:rgba(0,0,0,.6)}
+pre{white-space:pre-wrap;word-break:break-word;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;max-height:50vh;overflow:auto}
+.chk-line{display:flex;gap:8px;align-items:flex-start;margin:6px 0}svg.chart{width:100%;height:170px;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
+h2{margin:0 0 12px;font-size:18px}.split{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+@media (max-width:860px){.shell{grid-template-columns:1fr}nav{flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid var(--line)}nav button{white-space:nowrap}.split{grid-template-columns:1fr}main{padding:12px 16px}}
+</style>
+</head>
+<body>
+<div id="banner" class="OFF"><span class="mode" id="bMode">CONNECTING…</span><span class="sub" id="bSub"></span><span class="sp"></span><span class="pill" id="bConn" style="background:rgba(0,0,0,.25);color:#fff;border-color:rgba(255,255,255,.4)">—</span><button class="btn" id="emerg" title="Close this app's positions and halt trading">■ EMERGENCY STOP</button></div>
+<div class="shell">
+<nav id="nav"></nav>
+<main id="main"></main>
+</div>
+
+<dialog id="dlg"><div id="dlgBody"></div></dialog>
+
+<script>
+const TOKEN="__XT_TOKEN__";
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=(v,d=2)=>v==null||isNaN(v)?"—":Number(v).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+const ts=t=>t?new Date(t*1000).toLocaleString():"—";
+async function api(path,opt={}){
+  const o={method:opt.body?"POST":"GET",headers:{"X-XT-Token":TOKEN,"Content-Type":"application/json"}};
+  if(opt.body!==undefined)o.body=JSON.stringify(opt.body); if(opt.method)o.method=opt.method;
+  const r=await fetch(path,o); let j={}; try{j=await r.json()}catch(e){}
+  if(!r.ok){const e=new Error(j.error||(j.errors||[]).join("; ")||("HTTP "+r.status)); e.status=r.status; e.data=j; throw e}
+  return j;
+}
+const toast=(m,bad)=>{const d=document.createElement("div");d.textContent=m;d.style.cssText=`position:fixed;right:16px;bottom:16px;z-index:99;padding:10px 14px;border-radius:8px;color:#fff;background:${bad?"#c62828":"#1e7e4a"};max-width:80vw`;document.body.append(d);setTimeout(()=>d.remove(),bad?7000:3000)};
+const guard=fn=>async(...a)=>{try{return await fn(...a)}catch(e){toast(e.message,true)}};
+
+let S=null, page="dashboard", settingsCache=null;
+const PAGES=[["dashboard","Dashboard"],["scanner","Market scanner"],["positions","Positions & orders"],["history","Trade history"],["audit","Decision audit"],["strategy","Strategy"],["backtest","Backtesting"],["analytics","Analytics"],["diagnostics","Diagnostics"],["settings","Settings"]];
+$("#nav").innerHTML=PAGES.map(([k,n])=>`<button data-p="${k}">${n}</button>`).join("");
+$("#nav").onclick=e=>{const b=e.target.closest("button");if(b){page=b.dataset.p;render()}};
+
+function banner(){
+  if(!S)return;
+  const m=S.mode, a=S.account; let cls=m.mode==="OFF"?"OFF":(m.mode==="REAL"?"REAL":(a&&a.mode==="SIM"?"SIM":"DEMO"));
+  $("#banner").className=cls; $("#bMode").textContent=m.label;
+  $("#bSub").textContent=a?`${a.mode} account ${a.login} · ${a.server} · ${S.broker} bridge`:"No account connected";
+  $("#bConn").textContent=S.connection;
+}
+$("#emerg").onclick=guard(async()=>{ if(!confirm("EMERGENCY STOP\n\nThis halts all trading and closes this app's open positions at market. Continue?"))return;
+  const r=await api("/api/emergency_stop",{body:{}}); toast(`Emergency stop done. Closed ${r.closed.length}, failed ${r.failed.length}`,r.failed.length>0); poll()});
+
+async function poll(){ try{S=await api("/api/state");banner(); if(page==="dashboard")drawDashboard(); }catch(e){$("#bMode").textContent="BRIDGE UNREACHABLE";$("#banner").className="OFF"} }
+setInterval(poll,2000);
+
+function render(){
+  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.p===page));
+  ({dashboard:pDashboard,scanner:pScanner,positions:pPositions,history:pHistory,audit:pAudit,strategy:pStrategy,backtest:pBacktest,analytics:pAnalytics,diagnostics:pDiag,settings:pSettings})[page]();
+}
+
+/* ---------------- Dashboard ---------------- */
+function pDashboard(){ $("#main").innerHTML=`<h2>Dashboard</h2><div id="dash"></div>`; drawDashboard(); }
+function drawDashboard(){
+  const el=$("#dash"); if(!el||!S)return; const a=S.account,r=S.risk||{},h=S.halts||{};
+  const halts=Object.entries(h).map(([k,v])=>`<div class="alert"><b>${esc(k.replace("_"," ").toUpperCase())}</b> — ${esc(v)} ${["order_unconfirmed","drawdown"].includes(k)?`<button class="btn sm" data-clear="${k}">Clear after review</button>`:""} ${k==="emergency"?`<button class="btn sm" id="resetEm">Reset emergency stop…</button>`:""}</div>`).join("");
+  const m=S.mode.mode;
+  el.innerHTML=`${halts}
+  <div class="grid">
+   <div class="card"><h3>Balance</h3><div class="big">${a?fmt(a.balance):"—"} <span class="mute" style="font-size:13px">${a?esc(a.currency):""}</span></div></div>
+   <div class="card"><h3>Equity</h3><div class="big">${a?fmt(a.equity):"—"}</div></div>
+   <div class="card"><h3>Today P/L</h3><div class="big ${r.daily_pnl<0?"bad":"ok"}">${fmt(r.daily_pnl)}</div><div class="help">daily loss ${fmt(Math.max(r.daily_loss_pct,0))}% of ${r.daily_limit_pct}% limit</div></div>
+   <div class="card"><h3>Drawdown from peak</h3><div class="big">${fmt(r.drawdown_pct)}%</div><div class="help">peak ${fmt(r.peak_equity)} · limit ${r.drawdown_limit_pct}%</div></div>
+   <div class="card"><h3>Open risk</h3><div class="big">${fmt(r.open_risk_pct)}%</div><div class="help">risk/trade ${S.settings_risk_pct}%</div></div>
+   <div class="card"><h3>Margin level</h3><div class="big">${a&&a.margin_level?fmt(a.margin_level,0)+"%":"—"}</div></div>
+   <div class="card"><h3>Trades today</h3><div class="big">${r.trades_today??"—"}</div></div>
+   <div class="card"><h3>Scanner</h3><div class="big">${S.scan.symbols}</div><div class="help ${S.scan.complete===false?"warn":""}">${esc(S.scan.coverage||"")}<br>${S.scan.accepted} accepted · ${S.scan.running?"scanning "+S.scan.progress+"/"+S.scan.total:"last scan "+(S.scan.duration_s??"—")+" s"}</div></div>
+  </div>
+  <div class="split mt">
+   <div class="card"><h3>Execution mode (manual switch only)</h3>
+     <div class="row"><button class="btn ${m==="OFF"?"primary":""}" data-mode="OFF">Analysis only</button>
+     <button class="btn ${m==="DEMO"?"primary":""}" data-mode="DEMO">Enable DEMO execution</button>
+     <button class="btn danger" data-mode="REAL">Enable REAL execution…</button></div>
+     <p class="help">The app starts in Analysis only every time and never changes mode or account on its own. Any account change or mismatch drops it back to Analysis only.</p></div>
+   <div class="card"><h3>Terminal connection</h3>
+     <div class="row"><button class="btn primary" id="cAuto">Attach to running MT5 terminal</button><button class="btn" id="cOff">Disconnect</button></div>
+     <details class="mt"><summary class="mute">Log in with account details (optional)</summary>
+      <label>Login</label><input id="cLogin" inputmode="numeric"><label>Server</label><input id="cServer" placeholder="Exness-MT5Real…"><label>Password (used once, never stored)</label><input id="cPw" type="password" autocomplete="off">
+      <div class="mt"><button class="btn" id="cLog">Connect with these details</button></div></details>
+     ${S.last_error?`<p class="help warn">Last error: ${esc(S.last_error)}</p>`:""}</div>
+  </div>
+  <div class="card mt"><h3>Open positions</h3>${posTable(S.positions)}</div>
+  <p class="note mt">Trading carries risk of loss. Nothing in this software is a promise or prediction of profit; every figure shown comes from your terminal or from a clearly labelled simulation.</p>`;
+  el.querySelectorAll("[data-clear]").forEach(b=>b.onclick=guard(async()=>{await api(`/api/halts/${b.dataset.clear}/clear`,{body:{}});poll()}));
+  const re=$("#resetEm"); if(re)re.onclick=guard(async()=>{const t=prompt("Type RESET to clear the emergency stop. Trading will stay OFF until you re-enable it.");if(t===null)return;await api("/api/emergency_reset",{body:{confirm:t}});poll()});
+  el.querySelectorAll("[data-mode]").forEach(b=>b.onclick=guard(()=>setMode(b.dataset.mode)));
+  $("#cAuto").onclick=guard(async()=>{const r=await api("/api/connect",{body:{}});toast("Connected to "+r.account.mode+" account "+r.account.login);poll()});
+  $("#cOff").onclick=guard(async()=>{await api("/api/disconnect",{body:{}});poll()});
+  $("#cLog").onclick=guard(async()=>{const r=await api("/api/connect",{body:{login:$("#cLogin").value,server:$("#cServer").value,password:$("#cPw").value}});$("#cPw").value="";toast("Connected to "+r.account.mode+" account "+r.account.login);poll()});
+}
+function posTable(ps){ if(!ps||!ps.length)return `<div class="mute">No open positions.</div>`;
+  return `<div class="tw"><table><thead><tr><th>Ticket</th><th>Symbol</th><th>Side</th><th>Vol</th><th>Open</th><th>SL</th><th>TP</th><th>Price</th><th>P/L</th></tr></thead><tbody>${ps.map(p=>`<tr><td>${p.ticket}</td><td>${esc(p.symbol)}</td><td>${p.side}</td><td>${p.volume}</td><td>${p.price_open}</td><td>${p.sl||"—"}</td><td>${p.tp||"—"}</td><td>${p.price_current}</td><td class="${p.profit<0?"bad":"ok"}">${fmt(p.profit)}</td></tr>`).join("")}</tbody></table></div>`}
+async function setMode(mode){
+  if(mode==="REAL"){ if(!S.account){toast("Connect to a terminal first",true);return}
+    $("#dlgBody").innerHTML=`<h2 style="color:var(--bad)">Enable REAL-MONEY execution</h2>
+    <p>Connected account: <b>${esc(S.account.mode)} ${esc(S.account.login)}</b> · ${esc(S.account.server)} · equity ${fmt(S.account.equity)} ${esc(S.account.currency)}</p>
+    <p>The application will place and manage orders automatically on this account, risking <b>${S.settings_risk_pct}%</b> of equity per trade. <b>You can lose money, including more than the risk setting during gaps or slippage. No outcome is guaranteed.</b></p>
+    <div class="chk-line"><input type="checkbox" id="rAck"><label for="rAck" style="margin:0;color:var(--text)">I understand real money can be lost and I accept responsibility for this account.</label></div>
+    <label>Re-type the account number to confirm which account trades</label><input id="rLogin" inputmode="numeric">
+    <label>Type exactly: <code>ENABLE REAL TRADING</code></label><input id="rPhrase" autocomplete="off">
+    <div class="row mt"><button class="btn danger" id="rGo">Enable REAL execution</button><button class="btn" id="rNo">Cancel</button></div>`;
+    $("#dlg").showModal(); $("#rNo").onclick=()=>$("#dlg").close();
+    $("#rGo").onclick=guard(async()=>{await api("/api/mode",{body:{mode:"REAL",confirm:{phrase:$("#rPhrase").value,login:$("#rLogin").value,ack:$("#rAck").checked}}});$("#dlg").close();toast("REAL execution enabled");poll()});
+    return;}
+  if(mode==="DEMO"&&!confirm("Enable automatic order execution on the connected "+(S.account?S.account.mode:"")+" account?"))return;
+  await api("/api/mode",{body:{mode}}); poll();
+}
+
+/* ---------------- Scanner ---------------- */
+let scFilter={q:"",state:""};
+async function pScanner(){
+  $("#main").innerHTML=`<h2>Market scanner</h2><div id="cov"></div><div class="row"><input id="scQ" placeholder="Search symbol…" style="max-width:220px" value="${esc(scFilter.q)}"><select id="scS" style="max-width:180px"><option value="">All states</option>${["TRADED","ACCEPTED","REJECTED","NO_SETUP","MARKET_CLOSED","NO_DATA","ERROR"].map(s=>`<option ${scFilter.state===s?"selected":""}>${s}</option>`).join("")}</select><span class="mute" id="scN"></span></div><div class="tw mt" id="scT"></div>
+  <p class="help">A setup is evaluated once per closed candle. Click a row to see its decision trail.</p>`;
+  $("#scQ").oninput=e=>{scFilter.q=e.target.value;drawScanner()};$("#scS").onchange=e=>{scFilter.state=e.target.value;drawScanner()};
+  await loadScanner(); drawScanner(); drawCoverage(); const t=setInterval(async()=>{if(page!=="scanner")return clearInterval(t);await loadScanner();drawScanner();drawCoverage()},5000);
+}
+const dt=x=>x?new Date(x*1000).toLocaleTimeString():"—";
+const drawCoverage=guard(async()=>{const r=await api("/api/scanner/report"),u=r.universe,s=r.scan,el=$("#cov");if(!el)return;
+  const chips=Object.entries(u.excluded_by_reason||{}).map(([k,v])=>`<span class="pill">${esc(k)}: ${v}</span>`).join(" ")||'<span class="mute">none</span>';
+  el.innerHTML=`<div class="card" style="margin-bottom:12px"><h3>Market coverage</h3>
+   <div class="${u.complete?"ok":"warn"}"><b>${esc(u.label||"not scanned yet")}</b></div>
+   <div class="grid mt" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+    <div><div class="help">Returned by MT5</div><b>${u.total_returned??"—"}</b></div><div><div class="help">Tradable (new entries)</div><b>${u.tradable??"—"}</b></div>
+    <div><div class="help">In scan universe</div><b>${u.scan_target??"—"}</b></div><div><div class="help">Analysed current candle</div><b>${r.analysed_current_candle}</b></div>
+    <div><div class="help">No history</div><b>${r.no_history.length}</b></div><div><div class="help">Stale / market closed</div><b>${r.stale_price_or_market_closed.length}</b></div>
+    <div><div class="help">Unsupported specs</div><b>${r.unsupported_specs.length}</b></div><div><div class="help">Errors</div><b>${r.errors.length}</b></div>
+    <div><div class="help">BUY accepted / triggers</div><b>${r.buy.accepted} / ${r.buy.triggers_latest_candle}</b></div><div><div class="help">SELL accepted / triggers</div><b>${r.sell.accepted} / ${r.sell.triggers_latest_candle}</b></div></div>
+   <div class="help mt">Excluded: ${chips}</div>
+   <div class="help mt">Scan ${s.running?`<b>RUNNING</b> ${s.progress}/${s.total}`:"idle"} · started ${dt(s.started_at)} · finished ${dt(s.completed_at)} · duration ${s.duration_s??"—"} s (interval ${r.interval_s} s${s.overruns?` · <span class="warn">${s.overruns} overrun(s), last ${s.last_overrun_s} s</span>`:""}) · last successful ${dt(s.last_success_at)} · overlapping cycles prevented: ${s.overlap_prevented}</div></div>`});
+let scRows=[]; const loadScanner=guard(async()=>{scRows=(await api("/api/scanner")).rows});
+function drawScanner(){ const q=scFilter.q.toLowerCase(); const rows=scRows.filter(r=>(!q||r.symbol.toLowerCase().includes(q))&&(!scFilter.state||r.state===scFilter.state));
+  $("#scN").textContent=`${rows.length} of ${scRows.length} symbols`; if(!$("#scT"))return;
+  $("#scT").innerHTML=`<table><thead><tr><th>Symbol</th><th>Category</th><th>State</th><th>Side</th><th>Trend</th><th>Score</th><th>Spread</th><th>Range used</th><th>Candle</th><th>Summary</th></tr></thead><tbody>${rows.slice(0,800).map(r=>`<tr class="click" data-s="${esc(r.symbol)}"><td><b>${esc(r.symbol)}</b></td><td>${esc(r.category)}</td><td><span class="pill ${esc(r.state)}">${esc(r.state)}</span></td><td>${esc(r.side||"")}</td><td>${esc(r.trend||"")}</td><td>${esc(r.score||"")}</td><td>${r.spread_pts==null?"—":fmt(r.spread_pts,0)}</td><td>${r.range_used==null?"—":r.range_used+"%"}</td><td>${esc((r.bar_time||"").slice(5,16))}</td><td style="white-space:normal;min-width:260px">${esc(r.summary||"")}</td></tr>`).join("")}</tbody></table>`;
+  $("#scT").querySelectorAll("tr.click").forEach(tr=>tr.onclick=()=>{page="audit";auditFilter.symbol=tr.dataset.s;render()});
+}
+
+/* ---------------- Positions ---------------- */
+const pPositions=guard(async()=>{ $("#main").innerHTML=`<h2>Positions & orders</h2><div id="pp"></div>`;
+  async function load(){const d=await api("/api/positions"); $("#pp").innerHTML=`<div class="card"><h3>Open positions</h3>${d.positions.length?`<div class="tw"><table><thead><tr><th>Ticket</th><th>Symbol</th><th>Side</th><th>Vol</th><th>Open</th><th>Initial SL</th><th>SL</th><th>TP</th><th>Price</th><th>P/L</th><th>Source</th><th></th></tr></thead><tbody>${d.positions.map(p=>`<tr><td>${p.ticket}</td><td>${esc(p.symbol)}</td><td>${p.side}</td><td>${p.volume}</td><td>${p.price_open}</td><td>${p.initial_sl??"—"}</td><td>${p.sl||"—"}</td><td>${p.tp||"—"}</td><td>${p.price_current}</td><td class="${p.profit<0?"bad":"ok"}">${fmt(p.profit)}</td><td>${p.ours?"this app":"manual/other"}</td><td><button class="btn sm danger" data-c="${p.ticket}">Close</button></td></tr>`).join("")}</tbody></table></div>`:`<div class="mute">No open positions.</div>`}</div>
+    <div class="card mt"><h3>Pending orders</h3>${d.orders.length?`<div class="tw"><table><thead><tr><th>Ticket</th><th>Symbol</th><th>Type</th><th>Vol</th><th>Price</th><th>SL</th><th>TP</th><th></th></tr></thead><tbody>${d.orders.map(o=>`<tr><td>${o.ticket}</td><td>${esc(o.symbol)}</td><td>${esc(o.type)}</td><td>${o.volume}</td><td>${o.price}</td><td>${o.sl||"—"}</td><td>${o.tp||"—"}</td><td><button class="btn sm" data-o="${o.ticket}">Cancel</button></td></tr>`).join("")}</tbody></table></div>`:`<div class="mute">No pending orders. This app places market orders only.</div>`}</div>`;
+    document.querySelectorAll("[data-c]").forEach(b=>b.onclick=guard(async()=>{if(!confirm("Close position "+b.dataset.c+" at market?"))return;await api(`/api/positions/${b.dataset.c}/close`,{body:{}});load()}));
+    document.querySelectorAll("[data-o]").forEach(b=>b.onclick=guard(async()=>{await api(`/api/orders/${b.dataset.o}/cancel`,{body:{}});load()}));}
+  await load(); const t=setInterval(()=>{if(page!=="positions")return clearInterval(t);load().catch(()=>{})},3000);});
+
+/* ---------------- History ---------------- */
+const pHistory=guard(async()=>{ $("#main").innerHTML=`<h2>Trade history</h2><div class="row"><select id="hD" style="max-width:160px"><option value="7">7 days</option><option value="30">30 days</option><option value="90" selected>90 days</option><option value="365">365 days</option></select></div><div class="tw mt" id="hT"></div><p class="help">Closed positions from the terminal's deal history for this app's magic number. P/L includes swap and commission.</p>`;
+  async function load(){const d=await api("/api/history?days="+$("#hD").value);$("#hT").innerHTML=d.trades.length?`<table><thead><tr><th>Closed</th><th>Symbol</th><th>Side</th><th>Vol</th><th>Open</th><th>Close</th><th>P/L</th><th>R</th><th>Exit</th></tr></thead><tbody>${d.trades.map(t=>`<tr><td>${ts(t.close_time)}</td><td>${esc(t.symbol)}</td><td>${t.side}</td><td>${t.volume}</td><td>${t.open_price??"—"}</td><td>${t.close_price}</td><td class="${t.pnl<0?"bad":"ok"}">${fmt(t.pnl)}</td><td>${t.R??"—"}</td><td>${esc(t.comment)}</td></tr>`).join("")}</tbody></table>`:`<div class="card mute">No closed trades in this period.</div>`}
+  $("#hD").onchange=guard(load); await load();});
+
+/* ---------------- Audit ---------------- */
+let auditFilter={symbol:"",accepted:"",kind:""};
+const pAudit=guard(async()=>{ $("#main").innerHTML=`<h2>Decision audit trail</h2><div class="row"><input id="aS" placeholder="Symbol" style="max-width:160px" value="${esc(auditFilter.symbol)}"><select id="aK" style="max-width:190px"><option value="">All records</option><option value="SETUP">Setups (strategy)</option><option value="ORDER">Order attempts (risk gates)</option><option value="MANAGE">Position management</option></select><select id="aA" style="max-width:160px"><option value="">Accepted + rejected</option><option value="1">Accepted only</option><option value="0">Rejected only</option></select><button class="btn" id="aR">Refresh</button></div><div class="tw mt" id="aT"></div>`;
+  $("#aK").value=auditFilter.kind;$("#aA").value=auditFilter.accepted;
+  async function load(){auditFilter={symbol:$("#aS").value,accepted:$("#aA").value,kind:$("#aK").value};const q=new URLSearchParams({limit:300,...auditFilter});const d=await api("/api/audit?"+q);
+    $("#aT").innerHTML=d.rows.length?`<table><thead><tr><th>Time</th><th>Kind</th><th>Symbol</th><th>Side</th><th>Result</th><th>Explanation</th></tr></thead><tbody>${d.rows.map(r=>`<tr class="click" data-i="${r.id}"><td>${ts(r.ts)}</td><td>${r.kind}</td><td>${esc(r.symbol)}</td><td>${esc(r.side||"")}</td><td><span class="pill ${r.accepted?"ok":"warn"}">${r.accepted?"ACCEPTED":"REJECTED"}</span></td><td style="white-space:normal">${esc(r.summary)}</td></tr>`).join("")}</tbody></table>`:`<div class="card mute">No records yet. Records appear when the scanner sees an engulfing candle or an order is attempted.</div>`;
+    $("#aT").querySelectorAll("tr.click").forEach(tr=>tr.onclick=guard(()=>showAudit(tr.dataset.i)))}
+  ["aS","aK","aA"].forEach(i=>$("#"+i).onchange=guard(load));$("#aR").onclick=guard(load);await load();});
+async function showAudit(id){const r=await api("/api/audit/"+id);const d=r.detail,dec=d.decision;let h=`<h2>${esc(r.symbol)} ${esc(r.side||"")} — ${r.accepted?"accepted":"rejected"}</h2><p>${esc(r.summary)}</p>`;
+  if(dec){h+=`<h3>Strategy checks</h3>${dec.checks.map(c=>`<div class="chk-line"><span class="pill ${c.passed?"ok":(c.required?"bad":"warn")}">${c.passed?"PASS":"FAIL"}</span><div><b>${esc(c.label)}</b> ${c.required?'<span class="help">(required)</span>':""}<div class="help">${esc(c.detail)}</div></div></div>`).join("")}<p class="help"><b>Score:</b> ${esc(dec.score)}<br><b>Stop:</b> ${dec.sl?fmt(dec.sl,5):"—"} · <b>Invalidation:</b> ${esc(dec.invalidation)}<br><b>Exit rules:</b> ${esc(dec.exit_rules)}</p>`}
+  if(d.gates){h+=`<h3>Risk & execution gates (final authority)</h3>${d.gates.map(g=>`<div class="chk-line"><span class="pill ${g.passed?"ok":"bad"}">${g.passed?"PASS":"BLOCK"}</span><div><b>${esc(g.name)}</b><div class="help">${esc(g.detail)}</div></div></div>`).join("")}`}
+  h+=`<div class="row mt"><button class="btn" id="dClose">Close</button></div>`;$("#dlgBody").innerHTML=h;$("#dlg").showModal();$("#dClose").onclick=()=>$("#dlg").close()}
+
+/* ---------------- Settings forms ---------------- */
+async function loadSettings(){settingsCache=await api("/api/settings");return settingsCache}
+function formFor(groups,data){ const sch=data.schema.filter(f=>groups.includes(f.group)); const by={}; sch.forEach(f=>(by[f.group]=by[f.group]||[]).push(f));
+  return groups.map(g=>by[g]?`<div class="card mt"><h3>${g}</h3><div class="form">${by[g].map(f=>{const v=data.settings[f.key];let inp;
+    if(f.type==="bool")return `<div class="field chk"><input type="checkbox" data-k="${f.key}" ${v?"checked":""} id="f_${f.key}"><label for="f_${f.key}">${esc(f.label)}</label></div>`;
+    if(f.choices)inp=`<select data-k="${f.key}">${f.choices.map(c=>`<option ${c===v?"selected":""}>${esc(c)}</option>`).join("")}</select>`;
+    else inp=`<input data-k="${f.key}" data-t="${f.type}" ${f.type==="str"?"":`type="number" step="${f.step||(f.type==="int"?1:"any")}" min="${f.min??""}" max="${f.max??""}"`} value="${esc(v)}">`;
+    return `<div class="field"><label>${esc(f.label)}</label>${inp}${f.help?`<div class="help">${esc(f.help)}</div>`:""}</div>`}).join("")}</div></div>`:"").join("")}
+function collect(root){const o={};root.querySelectorAll("[data-k]").forEach(e=>{o[e.dataset.k]=e.type==="checkbox"?e.checked:e.value});return o}
+async function saveFrom(root){try{await api("/api/settings",{body:collect(root)});toast("Settings saved");settingsCache=null}catch(e){toast(e.message,true)}}
+
+const pStrategy=guard(async()=>{const d=await loadSettings();
+  $("#main").innerHTML=`<h2>Strategy</h2>
+  <div class="card"><h3>Confluence rules (what the engine actually does)</h3>
+   <p><b>Entry</b> — evaluated only on a <i>closed</i> candle. Trigger: bullish/bearish engulfing candle whose volume is greater than <i>each</i> of the prior ${d.settings.engulf_vol_lookback} completed candles. Then every <i>required</i> check must pass, and at least ${d.settings.min_confluence} of the remaining enabled checks: EMA trend (${d.settings.ema_fast}/${d.settings.ema_slow}), higher-timeframe (${d.settings.mtf_timeframe}) EMA trend, SMA${d.settings.sma_period} position and slope, hourly pivot bias with room to the next level, bullish-vs-bearish body momentum over ${d.settings.momentum_lookback} candles, and today's range box vs average daily range (${d.settings.adr_days} days).</p>
+   <p><b>Stop / target</b> — stop beyond the engulfing pattern's extreme plus an ATR buffer; rejected if wider than the ATR or ADR limits. Take-profit = ${d.settings.rr}R. Size from the risk % setting, rounded down to the broker lot step.</p>
+   <p><b>Exit</b> — server-side SL/TP always; break-even; ATR trailing; optional close when a candle closes back through the slow EMA; optional time stop.</p>
+   <p><b>Invalidation</b> — setup is void if price crosses the stop before entry, drifts more than ${d.settings.max_entry_drift_r}R from the signal close, or is older than ${d.settings.max_signal_age_bars} candle(s). Every accepted or rejected setup is written to the audit trail with each check's values.</p>
+   <p class="help">The optional external AI can only veto a setup. It cannot change side, size or stops, and all risk gates run after it.</p></div>
+  <div id="fs">${formFor(["Strategy","Exits"],d)}</div><div class="row mt"><button class="btn primary" id="sv">Save strategy settings</button></div>`;
+  $("#sv").onclick=()=>saveFrom($("#fs"))});
+const pSettings=guard(async()=>{const d=await loadSettings();
+  $("#main").innerHTML=`<h2>Settings</h2>${d.settings.risk_pct>2?`<div class="alert">Risk per trade above 2% is aggressive.</div>`:""}<div id="fs">${formFor(["Risk","Execution","Scanner","Terminal","AI"],d)}</div>
+  <div class="card mt"><h3>External AI API key</h3><p class="help">${d.ai_key_secure?"Encrypted with Windows DPAPI (bound to your Windows user).":"Development build: stored obfuscated only."} The key is never shown again after saving. Market data about one setup is sent; no account number or balance is.</p>
+  <div class="row"><input id="aiKey" type="password" placeholder="${d.ai_key_stored?"(a key is stored)":"API key"}" style="max-width:360px" autocomplete="off"><button class="btn" id="aiSave">Save key</button><button class="btn" id="aiClear">Remove key</button><button class="btn" id="aiTest">Test AI connection</button></div><pre id="aiOut" hidden></pre></div>
+  <div class="row mt"><button class="btn primary" id="sv">Save settings</button></div>`;
+  $("#sv").onclick=()=>saveFrom($("#fs"));
+  $("#aiSave").onclick=guard(async()=>{await api("/api/ai/key",{body:{key:$("#aiKey").value}});$("#aiKey").value="";toast("Key saved")});
+  $("#aiClear").onclick=guard(async()=>{await api("/api/ai/key",{body:{key:""}});toast("Key removed")});
+  $("#aiTest").onclick=guard(async()=>{const r=await api("/api/ai/test",{body:{}});$("#aiOut").hidden=false;$("#aiOut").textContent=JSON.stringify(r,null,2)})});
+
+/* ---------------- Backtest ---------------- */
+function chart(vals,el){ if(!vals||vals.length<2){el.innerHTML="";return} const w=600,h=170,p=8,mn=Math.min(...vals),mx=Math.max(...vals),rg=(mx-mn)||1;
+  const pts=vals.map((v,i)=>`${(p+i*(w-2*p)/(vals.length-1)).toFixed(1)},${(h-p-(v-mn)/rg*(h-2*p)).toFixed(1)}`).join(" ");
+  el.innerHTML=`<svg class="chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke" points="${pts}"/></svg><div class="help">min ${fmt(mn)} · max ${fmt(mx)} · ${vals.length} points</div>`}
+const pBacktest=guard(async()=>{ await loadScanner();const syms=scRows.map(r=>r.symbol);
+  $("#main").innerHTML=`<h2>Backtesting</h2><div class="note">Backtests replay the <b>same code</b> the live scanner uses, on closed candles, with your current strategy settings. Results are hypothetical and say nothing certain about the future.</div>
+  <div class="card mt"><div class="form"><div class="field"><label>Symbol (from terminal)</label><input id="bSym" list="bl" placeholder="e.g. EURUSDm"><datalist id="bl">${syms.map(s=>`<option value="${esc(s)}">`).join("")}</datalist></div>
+  <div class="field"><label>Candles to test</label><input id="bN" type="number" value="20000" min="1000" max="100000"></div><div class="field"><label>Spread (points, blank = current)</label><input id="bSp" type="number"></div><div class="field"><label>Start equity</label><input id="bEq" type="number" value="10000"></div></div>
+  <details class="mt"><summary class="mute">…or paste CSV (time/date, open, high, low, close, volume) of the signal timeframe</summary><textarea id="bCsv" rows="5"></textarea><div class="form"><div class="field"><label>Point size</label><input id="bPt" type="number" step="any" value="0.00001"></div><div class="field"><label>Digits</label><input id="bDg" type="number" value="5"></div></div></details>
+  <div class="row mt"><button class="btn primary" id="bGo">Run backtest</button><span class="mute" id="bSt"></span></div></div><div id="bRes"></div>`;
+  $("#bGo").onclick=guard(async()=>{ $("#bSt").textContent="Running…";$("#bGo").disabled=true; try{
+    const csv=$("#bCsv").value.trim(); const body=csv?{csv,point:$("#bPt").value,digits:$("#bDg").value,symbol:$("#bSym").value,spread_points:$("#bSp").value||0,equity:$("#bEq").value}:{symbol:$("#bSym").value,bars:$("#bN").value,spread_points:$("#bSp").value===""?null:$("#bSp").value,equity:$("#bEq").value};
+    const r=await api("/api/backtest",{body}); $("#bSt").textContent=""; drawBt(r);} finally{$("#bGo").disabled=false;$("#bSt").textContent=""}})});
+function drawBt(r){ const el=$("#bRes"); if(!r.n_trades){el.innerHTML=`<div class="card mt mute">${esc(r.note||"No trades")} (${r.triggers??0} engulfing triggers, ${r.rejected_setups??0} rejected by rules)</div>`;return}
+  const k=(l,v,c="")=>`<div class="card"><h3>${l}</h3><div class="big ${c}">${v}</div></div>`;
+  el.innerHTML=`<div class="grid mt">${k("Trades",r.n_trades)}${k("Win rate",r.win_rate+"%")}${k("Profit factor",r.profit_factor??"—")}${k("Expectancy (R)",r.expectancy_R,r.expectancy_R<0?"bad":"")}${k("Net R",r.net_R,r.net_R<0?"bad":"")}${k("Return",r.return_pct+"%",r.return_pct<0?"bad":"")}${k("Max drawdown",r.max_drawdown_pct+"%")}${k("Longest losing streak",r.longest_losing_streak)}</div>
+  <div class="card mt"><h3>Equity curve (hypothetical)</h3><div id="bC"></div><div class="help">${esc(r.symbol)} ${esc(r.timeframe)} · ${r.bars} candles · ${esc(r.from_)} → ${esc(r.to)} · ${r.triggers} triggers, ${r.rejected_setups} rejected by rules${r.open_note?" · "+esc(r.open_note):""}</div></div>
+  <div class="card mt"><h3>Assumptions</h3><ul>${r.assumptions.map(a=>`<li>${esc(a)}</li>`).join("")}</ul>${r.n_trades<30?`<p class="warn">Only ${r.n_trades} trades: too few for the statistics above to be reliable.</p>`:""}</div>
+  <div class="tw mt"><table><thead><tr><th>Entry</th><th>Exit</th><th>Side</th><th>Entry px</th><th>Exit px</th><th>SL</th><th>R</th><th>Bars</th><th>Reason</th></tr></thead><tbody>${r.trades.slice(-300).reverse().map(t=>`<tr><td>${esc(t.entry_time)}</td><td>${esc(t.exit_time)}</td><td>${t.side}</td><td>${t.entry}</td><td>${t.exit}</td><td>${t.sl}</td><td class="${t.R<0?"bad":"ok"}">${t.R}</td><td>${t.bars}</td><td>${esc(t.reason)}</td></tr>`).join("")}</tbody></table></div>`;
+  chart(r.equity_curve.map(x=>x[1]),$("#bC"))}
+
+/* ---------------- Analytics ---------------- */
+const pAnalytics=guard(async()=>{const r=await api("/api/analytics");
+  if(!r.n_trades){$("#main").innerHTML=`<h2>Performance analytics</h2><div class="card mute">${esc(r.note)}</div>`;return}
+  const k=(l,v,c="")=>`<div class="card"><h3>${l}</h3><div class="big ${c}">${v}</div></div>`;
+  const tbl=o=>`<table><thead><tr><th></th><th>Trades</th><th>Win %</th><th>Net</th></tr></thead><tbody>${Object.entries(o).sort((a,b)=>b[1].pnl-a[1].pnl).map(([n,e])=>`<tr><td>${esc(n)}</td><td>${e.n}</td><td>${fmt(e.wins/e.n*100,0)}%</td><td class="${e.pnl<0?"bad":"ok"}">${fmt(e.pnl)}</td></tr>`).join("")}</tbody></table>`;
+  $("#main").innerHTML=`<h2>Performance analytics</h2><div class="grid">${k("Closed trades",r.n_trades)}${k("Net P/L",fmt(r.net_pnl),r.net_pnl<0?"bad":"ok")}${k("Win rate",r.win_rate+"%")}${k("Profit factor",r.profit_factor??"—")}${k("Avg win",fmt(r.avg_win))}${k("Avg loss",fmt(r.avg_loss),"bad")}${k("Expectancy / trade",fmt(r.expectancy))}${k("Max drawdown",fmt(r.max_drawdown_money))}</div>
+  <div class="card mt"><h3>Cumulative P/L (closed trades)</h3><div id="aC"></div></div><div class="split mt"><div class="card"><h3>By symbol</h3><div class="tw">${tbl(r.by_symbol)}</div></div><div class="card"><h3>By side</h3>${tbl(r.by_side)}</div></div><p class="note mt">${esc(r.note)}</p>`;
+  chart(r.equity_curve,$("#aC"))});
+
+/* ---------------- Diagnostics ---------------- */
+const pDiag=guard(async()=>{ $("#main").innerHTML=`<h2>Connection diagnostics</h2><div id="dg"></div>`;
+  async function load(){const d=await api("/api/diagnostics");const t=d.terminal||{};const row=(k,v,c="")=>`<tr><td class="mute">${k}</td><td class="${c}">${esc(v)}</td></tr>`;
+    $("#dg").innerHTML=`<div class="split"><div class="card"><h3>Terminal / bridge</h3><table><tbody>${row("Bridge type",d.broker)}${row("Connection",d.connection,d.connection==="CONNECTED"?"ok":"bad")}${row("Terminal connected",t.connected,t.connected?"ok":"bad")}${row("Algo trading enabled in terminal",t.trade_allowed,t.trade_allowed?"ok":"warn")}${row("Terminal",(t.name||"")+" "+(t.company||"")+" build "+(t.build||""))}${row("Path",t.path||"")}${row("Ping (ms)",t.ping_ms)}${row("Price clock skew (s)",d.price_clock_skew_s??"n/a")}${row("MT5 installs found",(d.terminals_found||[]).join("; ")||"none")}${row("Last error",d.last_error||"none")}</tbody></table></div>
+    <div class="card"><h3>Security & runtime</h3><table><tbody>${row("Bridge bind",d.bridge.bind)}${row("Token required",d.bridge.token_required)}${row("Host / Origin checks",d.bridge.host_header_check&&d.bridge.origin_check)}${row("CORS",d.bridge.cors)}${row("AI key stored / encrypted",d.ai_key_stored+" / "+d.ai_key_encrypted)}${row("App version",d.app_version)}${row("Python (bundled)",d.python)}${row("OS",d.os)}${row("Data folder",d.data_dir)}${row("Engine thread",d.engine_thread_alive?"running":"stopped",d.engine_thread_alive?"ok":"bad")}</tbody></table></div></div>
+    <div class="card mt"><h3>Scanner</h3><div id="dgScan" class="help">loading…</div></div>
+    <div class="card mt"><h3>Markets</h3><div class="row">${Object.entries(d.symbols_by_category).map(([k,v])=>`<span class="pill">${esc(k)}: ${v}</span>`).join("")||"<span class='mute'>none loaded</span>"}</div><p class="help">${d.symbols_total} symbols known · ${d.scanned} scanned · last cycle ${d.last_cycle_ms} ms</p></div>
+    <div class="card mt"><h3>Event log</h3><div class="tw"><table><tbody>${d.events.map(e=>`<tr><td>${ts(e.ts)}</td><td><span class="pill ${e.level==="INFO"?"ok":e.level==="WARN"?"warn":"bad"}">${e.level}</span></td><td style="white-space:normal">${esc(e.msg)}</td></tr>`).join("")}</tbody></table></div></div>`}
+  async function scanBox(){const r=await api("/api/scanner/report"),u=r.universe,s=r.scan;if(!$("#dgScan"))return;
+    $("#dgScan").innerHTML=`<b class="${u.complete?"ok":"warn"}">${esc(u.label||"")}</b><br>returned ${u.total_returned} · tradable ${u.tradable} · scanning ${u.scan_target} · excluded ${u.excluded_total} (${Object.entries(u.excluded_by_reason||{}).map(([k,v])=>esc(k)+" "+v).join(", ")||"none"})<br>by trade mode: ${Object.entries(u.by_trade_mode||{}).map(([k,v])=>esc(k)+" "+v).join(", ")}<br>no history: ${r.no_history.length} · stale/closed: ${r.stale_price_or_market_closed.length} · unsupported specs: ${r.unsupported_specs.length} · errors: ${r.errors.length}<br>BUY accepted ${r.buy.accepted}, SELL accepted ${r.sell.accepted} (latest candle) · last 24 h: BUY ${r.last_24h.BUY.accepted} accepted / ${r.last_24h.BUY.rejected} rejected, SELL ${r.last_24h.SELL.accepted} / ${r.last_24h.SELL.rejected}<br>scan ${s.running?"RUNNING":"idle"} · started ${dt(s.started_at)} · finished ${dt(s.completed_at)} · duration ${s.duration_s??"—"} s · last successful ${dt(s.last_success_at)} · cycles ${s.cycles} · overruns ${s.overruns}`}
+  await load(); scanBox().catch(()=>{}); const t=setInterval(()=>{if(page!=="diagnostics")return clearInterval(t);load().then(()=>scanBox()).catch(()=>{})},5000)});
+
+poll().then(render);
+</script>
+</body>
+</html>

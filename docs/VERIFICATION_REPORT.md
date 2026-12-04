@@ -1,0 +1,42 @@
+# Verification report - fix-and-verify assignment
+
+Date: 2026-12-03. Environment: Linux cloud sandbox (no Windows, no MetaTrader 5 terminal, no Exness account, no working GitHub token).
+**Every "tested" statement below is against the offline simulator or a fake `MetaTrader5` module unless it says otherwise. None of it is a real MT5 test.**
+No REAL trading was performed or enabled. Strategy rules, indicator maths, risk defaults (1%), pages, backtester and installer architecture were not changed.
+
+Full suite: `python -m pytest tests` -> **166 passed** (including the slow replay test). No test was deleted or weakened.
+
+| # | Item | Result | Evidence / limitation |
+|---|------|--------|------------------------|
+| A | Source fixes | PASS (code + simulator tests) | See "Fixes" below. |
+| B | Strategy/architecture preserved | PASS | indicators.py, strategy.py, backtest.py, analytics.py, ai.py unchanged; all pre-existing tests kept and passing. |
+| C | Tests passed | PASS | 166/166, incl. slow. |
+| D | Windows exe built | NOT TESTED | No Windows/GitHub access in this session. |
+| E | Installer generated/downloadable | NOT TESTED | Requires the `build-windows` workflow run. |
+| F | Installed app starts | NOT TESTED | Needs Windows. |
+| G | Real Exness DEMO connection | NOT TESTED | Run `tools/demo_verify.py discover` on the DEMO PC. |
+| H | Complete symbol discovery | PASS on simulator (1,500+ symbols, no truncation, exclusions with reasons); real terminal NOT TESTED | tests/test_universe.py. |
+| I | Real DEMO BUY | NOT TESTED (pending) | Simulated BUY passes in tests/test_execution.py - not an MT5 test. |
+| J | Real DEMO SELL | NOT TESTED (pending) | Same. |
+| K | SL/TP/BE/trailing | PASS on simulator (management recorded successful only when the broker confirms); real terminal NOT TESTED | test_execution.py. |
+| L | Emergency-stop concurrency & flattening | PASS on simulator with pause hooks and a stress test; real terminal NOT TESTED | tests/test_concurrency.py (17 tests). |
+| M | DEMO/REAL switching & safeguards | PASS on mock accounts (REAL needs phrase + re-typed login + acknowledgement; SIM never REAL; account change drops to OFF) ; real DEMO NOT TESTED | test_engine.py, test_execution.py. |
+
+## Fixes (Phase 1/2/6)
+1. Emergency latch set first without locks and persisted; `exec_lock` makes final re-check + signal claim + send one step; bounded wait; late fills are flattened; own pending orders cancelled; failures reported, `confirmed_flat` only if verified.
+2. DONE / PLACED / PARTIAL / rejected distinguished; PLACED or unknown is reconciled against terminal positions, never retried, never recorded as a fill; trades and risk recorded on the actual volume and price.
+3. Exact Decimal sizing, volume rounded down to true step multiples, never raised to minimum, max_lot/volume_max respected.
+4. Filling policy read from symbol flags/exec mode, `order_check` preflight, same logic for closes (code path tested only against a fake MT5).
+5. Scanner: all tradable symbols (FULL/LONGONLY/SHORTONLY), exclusions with reasons, `max_symbols` shown as LIMITED, non-overlapping cycles, diagnostics endpoints and UI.
+6. Pre-existing bugs fixed: retcode 10032 treated as unknown; SELL passing the gate on CLOSEONLY/DISABLED symbols.
+
+## Changes that need your approval (behaviour/safety, flagged per the assignment)
+* `protection_failed` halt: if SL/TP cannot be confirmed on a new position, it is closed and new entries halt until cleared.
+* `spec_fresh` gate: the symbol specification is re-read from the terminal immediately before sizing; failure blocks the order.
+* Position management (BE/trailing) also runs between symbols during a long scan.
+* Filling preference order: entries FOK then IOC; closes IOC then FOK (RETURN only for non-market execution).
+Tell me to revert any of these.
+
+## What you must do for D-G, I, J
+1. Provide a GitHub repo (and a valid token) so the Windows workflow can build `ExnessTrader-Setup-1.0.0.exe`, or push the project yourself and run the workflow.
+2. On the Windows PC with the Exness **DEMO** terminal logged in: `python tools/demo_verify.py discover`, then `python tools/demo_verify.py trade --minutes 240`. BUY/SELL stay PENDING until the unchanged strategy produces genuine setups. Send back `demo_verify_evidence.json`.

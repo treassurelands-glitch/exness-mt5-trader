@@ -1,0 +1,33 @@
+name: Build Windows installer
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m pip install -r requirements.txt -r requirements-build.txt
+      - name: Tests (must pass before any installer is built)
+        run: python -m pytest -q -m "not slow"
+      - run: python -m PyInstaller --noconfirm --clean xtrader.spec
+      - name: Smoke test the frozen app (offline simulator)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\ExnessTrader\ExnessTrader.exe -ArgumentList "--simulator","--no-window","--port","8799","--url-file","$PWD\url.txt" -PassThru
+          Start-Sleep 12
+          $url = (Get-Content url.txt -First 1)
+          $token = $url.Split("=")[-1]
+          $r = Invoke-RestMethod -Uri "http://127.0.0.1:8799/api/state" -Headers @{ "X-XT-Token" = $token }
+          if ($r.broker -ne "SIM") { throw "unexpected state" }
+          Stop-Process -Id $p.Id -Force
+      - run: Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile installer\MicrosoftEdgeWebview2Setup.exe
+        shell: pwsh
+      - run: choco install innosetup -y --no-progress
+      - run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=1.0.0 installer\setup.iss'
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with: { name: ExnessTrader-Setup, path: installer/Output/*.exe }

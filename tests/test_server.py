@@ -1,0 +1,103 @@
+import pytest
+
+from tests.conftest import make_engine
+from xtrader.server import create_app
+
+TOKEN, PORT = "tok-123", 5555
+
+
+@pytest.fixture
+def client(env):
+    e, b = make_engine(env)
+    app = create_app(e, TOKEN, PORT)
+    c = app.test_client()
+    orig = c.open
+    c.open = lambda *a, **k: orig(*a, **{"base_url": f"http://127.0.0.1:{PORT}", **k})
+    return c, e, b
+
+
+H = {"X-XT-Token": TOKEN}
+
+
+def test_api_requires_token(client):
+    c, e, b = client
+    assert c.get("/api/state").status_code == 401
+    assert c.get("/api/state", headers={"X-XT-Token": "wrong"}).status_code == 401
+    assert c.get("/api/state", headers=H).status_code == 200
+
+
+def test_wrong_host_blocked_dns_rebinding(client):
+    c, e, b = client
+    r = c.get("/api/state", headers=H, base_url="http://evil.example.com")
+    assert r.status_code == 403
+
+
+def test_foreign_origin_blocked_and_no_cors_headers(client):
+    c, e, b = client
+    assert c.get("/api/state", headers={**H, "Origin": "https://evil.example"}).status_code == 403
+    r = c.get("/api/state", headers={**H, "Origin": f"http://127.0.0.1:{PORT}"})
+    assert r.status_code == 200 and "Access-Control-Allow-Origin" not in r.headers
+
+
+def test_index_needs_token_and_injects_it(client):
+    c, e, b = client
+    assert c.get("/").status_code == 401
+    r = c.get(f"/?t={TOKEN}")
+    assert r.status_code == 200 and TOKEN.encode() in r.data and b"__XT_TOKEN__" not in r.data
+
+
+def test_real_mode_endpoint_refuses_without_confirmation(client):
+    c, e, b = client
+    r = c.post("/api/mode", json={"mode": "REAL"}, headers=H)
+    assert r.status_code == 409 and e.mode == "OFF"
+
+
+def test_demo_mode_on_simulator_and_mode_visible_in_state(client):
+    c, e, b = client
+    assert c.post("/api/mode", json={"mode": "DEMO"}, headers=H).status_code == 200
+    s = c.get("/api/state", headers=H).get_json()
+    assert s["mode"]["mode"] == "DEMO" and "SIMULATOR" in s["mode"]["label"]
+
+
+def test_settings_roundtrip_and_validation(client):
+    c, e, b = client
+    j = c.get("/api/settings", headers=H).get_json()
+    assert j["settings"]["risk_pct"] == 1.0 and any(f["key"] == "risk_pct" for f in j["schema"])
+    assert c.post("/api/settings", json={"risk_pct": 0.5}, headers=H).status_code == 200
+    assert c.post("/api/settings", json={"risk_pct": 50}, headers=H).status_code == 422
+    assert e.s.risk_pct == 0.5
+    assert "ai_api_key" not in str(j)           # secrets never exposed
+
+
+def test_ai_key_never_returned(client):
+    c, e, b = client
+    c.post("/api/ai/key", json={"key": "sk-secret-xyz"}, headers=H)
+    for path in ("/api/settings", "/api/diagnostics", "/api/state"):
+        assert b"sk-secret-xyz" not in c.get(path, headers=H).data
+
+
+def test_audit_scanner_diagnostics_endpoints(client):
+    c, e, b = client
+    e.cycle()
+    assert c.get("/api/scanner", headers=H).get_json()["total"] >= 1
+    assert c.get("/api/audit", headers=H).status_code == 200
+    d = c.get("/api/diagnostics", headers=H).get_json()
+    assert d["bridge"]["bind"].startswith("127.0.0.1") and d["symbols_total"] >= 1
+
+
+def test_backtest_endpoint_with_csv(client):
+    import io
+    from tests.helpers import synthetic_bars
+    c, e, b = client
+    df = synthetic_bars(8000, seed=2)
+    buf = io.StringIO(); df.to_csv(buf, index=False)
+    r = c.post("/api/backtest", json={"csv": buf.getvalue(), "symbol": "SYNTH"}, headers=H)
+    assert r.status_code == 200
+    j = r.get_json()
+    assert "assumptions" in j and j["symbol"] == "SYNTH"
+
+
+def test_emergency_endpoint(client):
+    c, e, b = client
+    r = c.post("/api/emergency_stop", json={}, headers=H)
+    assert r.get_json()["halted"] and "emergency" in e.halts
