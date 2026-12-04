@@ -11,9 +11,9 @@ Full suite: `python -m pytest tests` -> **166 passed** (including the slow repla
 | A | Source fixes | PASS (code + simulator tests) | See "Fixes" below. |
 | B | Strategy/architecture preserved | PASS | indicators.py, strategy.py, backtest.py, analytics.py, ai.py unchanged; all pre-existing tests kept and passing. |
 | C | Tests passed | PASS | 166/166, incl. slow. |
-| D | Windows exe built | NOT TESTED | No Windows/GitHub access in this session. |
-| E | Installer generated/downloadable | NOT TESTED | Requires the `build-windows` workflow run. |
-| F | Installed app starts | NOT TESTED | Needs Windows. |
+| D | Windows exe built | PASS | GitHub Actions run #1 (workflow_dispatch, commit a1dd959) succeeded in 3m52s on windows-latest and ran the non-slow tests before building. |
+| E | Installer generated/downloadable | PASS (artifact listing) | Artifact `ExnessTrader-Setup` (~47 MB, not expired) was produced; user reports downloading it. |
+| F | Installed app starts | PASS (user-reported) | User installed it and connected it to their MT5 terminal. Not independently verified by me. |
 | G | Real Exness DEMO connection | NOT TESTED | Run `tools/demo_verify.py discover` on the DEMO PC. |
 | H | Complete symbol discovery | PASS on simulator (1,500+ symbols, no truncation, exclusions with reasons); real terminal NOT TESTED | tests/test_universe.py. |
 | I | Real DEMO BUY | NOT TESTED (pending) | Simulated BUY passes in tests/test_execution.py - not an MT5 test. |
@@ -40,3 +40,7 @@ Tell me to revert any of these.
 ## What you must do for D-G, I, J
 1. Provide a GitHub repo (and a valid token) so the Windows workflow can build `ExnessTrader-Setup-1.0.0.exe`, or push the project yourself and run the workflow.
 2. On the Windows PC with the Exness **DEMO** terminal logged in: `python tools/demo_verify.py discover`, then `python tools/demo_verify.py trade --minutes 240`. BUY/SELL stay PENDING until the unchanged strategy produces genuine setups. Send back `demo_verify_evidence.json`.
+
+## Post-install findings
+* User reported text in the app window could not be selected/copied (pywebview default `text_select=False`, not deliberate) - fixed with approval: text selection enabled, 'Copy details' on audit records and 'Copy diagnostic report' on Diagnostics (no secrets). UI only; no strategy/risk change. Checked in a headless browser against the simulator.
+* User reported orders blocked on their real terminal; cause not yet identified - awaiting the diagnostic report (gate names).

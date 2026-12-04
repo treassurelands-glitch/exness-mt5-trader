@@ -45,7 +45,7 @@ def free_port() -> int:
 def open_window(url: str, title: str):
     try:
         import webview  # pywebview -> Edge WebView2 (bundled bootstrapper in the installer)
-        webview.create_window(title, url, width=1380, height=880, min_size=(420, 600))
+        webview.create_window(title, url, width=1380, height=880, min_size=(420, 600), text_select=True)   # allow selecting/copying text
         webview.start()
         return
     except Exception:

@@ -45,6 +45,8 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--panel2);border:1
 .chk-line{display:flex;gap:8px;align-items:flex-start;margin:6px 0}svg.chart{width:100%;height:170px;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
 h2{margin:0 0 12px;font-size:18px}.split{display:grid;gap:12px;grid-template-columns:1fr 1fr}
 @media (max-width:860px){.shell{grid-template-columns:1fr}nav{flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid var(--line)}nav button{white-space:nowrap}.split{grid-template-columns:1fr}main{padding:12px 16px}}
+body,.card,table,td,th,p,div{-webkit-user-select:text;user-select:text}
+.btn,.pill,button{-webkit-user-select:none;user-select:none}
 </style>
 </head>
 <body>
@@ -73,6 +75,10 @@ const toast=(m,bad)=>{const d=document.createElement("div");d.textContent=m;d.st
 const guard=fn=>async(...a)=>{try{return await fn(...a)}catch(e){toast(e.message,true)}};
 
 let S=null, page="dashboard", settingsCache=null;
+function copyText(txt,btn){const done=ok=>{if(btn){const o=btn.dataset.o||btn.textContent;btn.dataset.o=o;btn.textContent=ok?"Copied \u2713":"Copy failed - select the text manually";setTimeout(()=>btn.textContent=o,2000)}};
+  const fb=()=>{try{const a=document.createElement("textarea");a.value=txt;a.style.position="fixed";a.style.opacity="0";document.body.appendChild(a);a.select();const ok=document.execCommand("copy");a.remove();done(ok)}catch(e){done(false)}};
+  try{navigator.clipboard.writeText(txt).then(()=>done(true),fb)}catch(e){fb()}}
+const hasSelection=()=>{try{return String(window.getSelection()).length>0}catch(e){return false}};
 const PAGES=[["dashboard","Dashboard"],["scanner","Market scanner"],["positions","Positions & orders"],["history","Trade history"],["audit","Decision audit"],["strategy","Strategy"],["backtest","Backtesting"],["analytics","Analytics"],["diagnostics","Diagnostics"],["settings","Settings"]];
 $("#nav").innerHTML=PAGES.map(([k,n])=>`<button data-p="${k}">${n}</button>`).join("");
 $("#nav").onclick=e=>{const b=e.target.closest("button");if(b){page=b.dataset.p;render()}};
@@ -204,7 +210,12 @@ const pAudit=guard(async()=>{ $("#main").innerHTML=`<h2>Decision audit trail</h2
 async function showAudit(id){const r=await api("/api/audit/"+id);const d=r.detail,dec=d.decision;let h=`<h2>${esc(r.symbol)} ${esc(r.side||"")} — ${r.accepted?"accepted":"rejected"}</h2><p>${esc(r.summary)}</p>`;
   if(dec){h+=`<h3>Strategy checks</h3>${dec.checks.map(c=>`<div class="chk-line"><span class="pill ${c.passed?"ok":(c.required?"bad":"warn")}">${c.passed?"PASS":"FAIL"}</span><div><b>${esc(c.label)}</b> ${c.required?'<span class="help">(required)</span>':""}<div class="help">${esc(c.detail)}</div></div></div>`).join("")}<p class="help"><b>Score:</b> ${esc(dec.score)}<br><b>Stop:</b> ${dec.sl?fmt(dec.sl,5):"—"} · <b>Invalidation:</b> ${esc(dec.invalidation)}<br><b>Exit rules:</b> ${esc(dec.exit_rules)}</p>`}
   if(d.gates){h+=`<h3>Risk & execution gates (final authority)</h3>${d.gates.map(g=>`<div class="chk-line"><span class="pill ${g.passed?"ok":"bad"}">${g.passed?"PASS":"BLOCK"}</span><div><b>${esc(g.name)}</b><div class="help">${esc(g.detail)}</div></div></div>`).join("")}`}
-  h+=`<div class="row mt"><button class="btn" id="dClose">Close</button></div>`;$("#dlgBody").innerHTML=h;$("#dlg").showModal();$("#dClose").onclick=()=>$("#dlg").close()}
+  h+=`<div class="row mt"><button class="btn" id="dCopy">Copy details</button><button class="btn" id="dClose">Close</button></div>`;$("#dlgBody").innerHTML=h;$("#dlg").showModal();$("#dClose").onclick=()=>$("#dlg").close();
+  const lines=[`${r.symbol} ${r.side||""} - ${r.accepted?"accepted":"rejected"} [${r.kind}] ${ts(r.ts)}`,r.summary||""];
+  if(dec)(dec.checks||[]).forEach(c=>lines.push(`STRATEGY ${c.passed?"PASS":"FAIL"} ${c.label}: ${c.detail}`));
+  (d.gates||[]).forEach(g=>lines.push(`GATE ${g.passed?"PASS":"BLOCK"} ${g.name}: ${g.detail}`));
+  if(d.final_status)lines.push("final_status: "+d.final_status);
+  $("#dCopy").onclick=()=>copyText(lines.join("\n"),$("#dCopy"))}
 
 /* ---------------- Settings forms ---------------- */
 async function loadSettings(){settingsCache=await api("/api/settings");return settingsCache}
@@ -268,7 +279,13 @@ const pAnalytics=guard(async()=>{const r=await api("/api/analytics");
   chart(r.equity_curve,$("#aC"))});
 
 /* ---------------- Diagnostics ---------------- */
-const pDiag=guard(async()=>{ $("#main").innerHTML=`<h2>Connection diagnostics</h2><div id="dg"></div>`;
+const pDiag=guard(async()=>{ $("#main").innerHTML=`<h2>Connection diagnostics</h2><div class="row"><button class="btn" id="dgCopy">Copy diagnostic report</button><span class="help">Copies connection state, halts, scanner summary and the latest blocked orders as plain text (no passwords or keys).</span></div><div id="dg"></div>`;
+  $("#dgCopy").onclick=guard(async()=>{const [d,sr,au]=await Promise.all([api("/api/diagnostics"),api("/api/scanner/report"),api("/api/audit?kind=ORDER&limit=15")]);const t=d.terminal||{};
+    const L=["EXNESS TRADER DIAGNOSTIC REPORT "+new Date().toISOString(),`app ${d.app_version} | broker ${d.broker} | connection ${d.connection} | terminal connected ${t.connected} | algo trading in terminal ${t.trade_allowed}`,`terminal: ${t.name||""} ${t.company||""} build ${t.build||""} | last error: ${d.last_error||"none"}`,"HALTS: "+(Object.keys(d.halts||{}).length?Object.entries(d.halts).map(([k,v])=>k+" = "+v).join(" ; "):"none"),
+      "SCANNER: "+(sr.universe.label||""),`returned ${sr.universe.total_returned} tradable ${sr.universe.tradable} scanning ${sr.universe.scan_target} excluded ${sr.universe.excluded_total} | states ${JSON.stringify(sr.states)}`,"","LATEST ORDER ATTEMPTS:"];
+    for(const row of au.rows){const r=await api("/api/audit/"+row.id);L.push(`#${r.id} ${ts(r.ts)} ${r.symbol} ${r.side||""} ${r.accepted?"ACCEPTED":"REJECTED"}: ${r.summary}`);(r.detail.gates||[]).filter(g=>!g.passed).forEach(g=>L.push(`    BLOCK ${g.name}: ${g.detail}`))}
+    if(!au.rows.length)L.push("(none - no order has been attempted; the strategy may simply not have produced a valid setup, or mode is ANALYSIS ONLY)");
+    L.push("","RECENT EVENTS:");d.events.slice(0,25).forEach(e=>L.push(`${ts(e.ts)} ${e.level} ${e.msg}`));copyText(L.join("\n"),$("#dgCopy"))});
   async function load(){const d=await api("/api/diagnostics");const t=d.terminal||{};const row=(k,v,c="")=>`<tr><td class="mute">${k}</td><td class="${c}">${esc(v)}</td></tr>`;
     $("#dg").innerHTML=`<div class="split"><div class="card"><h3>Terminal / bridge</h3><table><tbody>${row("Bridge type",d.broker)}${row("Connection",d.connection,d.connection==="CONNECTED"?"ok":"bad")}${row("Terminal connected",t.connected,t.connected?"ok":"bad")}${row("Algo trading enabled in terminal",t.trade_allowed,t.trade_allowed?"ok":"warn")}${row("Terminal",(t.name||"")+" "+(t.company||"")+" build "+(t.build||""))}${row("Path",t.path||"")}${row("Ping (ms)",t.ping_ms)}${row("Price clock skew (s)",d.price_clock_skew_s??"n/a")}${row("MT5 installs found",(d.terminals_found||[]).join("; ")||"none")}${row("Last error",d.last_error||"none")}</tbody></table></div>
     <div class="card"><h3>Security & runtime</h3><table><tbody>${row("Bridge bind",d.bridge.bind)}${row("Token required",d.bridge.token_required)}${row("Host / Origin checks",d.bridge.host_header_check&&d.bridge.origin_check)}${row("CORS",d.bridge.cors)}${row("AI key stored / encrypted",d.ai_key_stored+" / "+d.ai_key_encrypted)}${row("App version",d.app_version)}${row("Python (bundled)",d.python)}${row("OS",d.os)}${row("Data folder",d.data_dir)}${row("Engine thread",d.engine_thread_alive?"running":"stopped",d.engine_thread_alive?"ok":"bad")}</tbody></table></div></div>
@@ -277,7 +294,7 @@ const pDiag=guard(async()=>{ $("#main").innerHTML=`<h2>Connection diagnostics</h
     <div class="card mt"><h3>Event log</h3><div class="tw"><table><tbody>${d.events.map(e=>`<tr><td>${ts(e.ts)}</td><td><span class="pill ${e.level==="INFO"?"ok":e.level==="WARN"?"warn":"bad"}">${e.level}</span></td><td style="white-space:normal">${esc(e.msg)}</td></tr>`).join("")}</tbody></table></div></div>`}
   async function scanBox(){const r=await api("/api/scanner/report"),u=r.universe,s=r.scan;if(!$("#dgScan"))return;
     $("#dgScan").innerHTML=`<b class="${u.complete?"ok":"warn"}">${esc(u.label||"")}</b><br>returned ${u.total_returned} · tradable ${u.tradable} · scanning ${u.scan_target} · excluded ${u.excluded_total} (${Object.entries(u.excluded_by_reason||{}).map(([k,v])=>esc(k)+" "+v).join(", ")||"none"})<br>by trade mode: ${Object.entries(u.by_trade_mode||{}).map(([k,v])=>esc(k)+" "+v).join(", ")}<br>no history: ${r.no_history.length} · stale/closed: ${r.stale_price_or_market_closed.length} · unsupported specs: ${r.unsupported_specs.length} · errors: ${r.errors.length}<br>BUY accepted ${r.buy.accepted}, SELL accepted ${r.sell.accepted} (latest candle) · last 24 h: BUY ${r.last_24h.BUY.accepted} accepted / ${r.last_24h.BUY.rejected} rejected, SELL ${r.last_24h.SELL.accepted} / ${r.last_24h.SELL.rejected}<br>scan ${s.running?"RUNNING":"idle"} · started ${dt(s.started_at)} · finished ${dt(s.completed_at)} · duration ${s.duration_s??"—"} s · last successful ${dt(s.last_success_at)} · cycles ${s.cycles} · overruns ${s.overruns}`}
-  await load(); scanBox().catch(()=>{}); const t=setInterval(()=>{if(page!=="diagnostics")return clearInterval(t);load().then(()=>scanBox()).catch(()=>{})},5000)});
+  await load(); scanBox().catch(()=>{}); const t=setInterval(()=>{if(page!=="diagnostics")return clearInterval(t);if(hasSelection())return;load().then(()=>scanBox()).catch(()=>{})},5000)});
 
 poll().then(render);
 </script>
