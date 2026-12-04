@@ -290,6 +290,7 @@ const pSettings=guard(async()=>{const d=await loadSettings();
   $("#main").innerHTML=`<h2>Settings</h2>${d.settings.risk_pct>2?`<div class="alert">Risk per trade above 2% is aggressive.</div>`:""}<div id="fs">${formFor(["Risk","Execution","Scanner","Terminal","AI"],d)}</div>
   <div class="card mt"><h3>External AI API key</h3><p class="help">${d.ai_key_secure?"Encrypted with Windows DPAPI (bound to your Windows user).":"Development build: stored obfuscated only."} The key is never shown again after saving. Market data about one setup is sent; no account number or balance is.</p>
   <div class="row"><input id="aiKey" type="password" placeholder="${d.ai_key_stored?"(a key is stored)":"API key"}" style="max-width:360px" autocomplete="off"><button class="btn" id="aiSave">Save key</button><button class="btn" id="aiClear">Remove key</button><button class="btn" id="aiTest">Test AI connection</button></div><pre id="aiOut" hidden></pre></div>
+  <div class="card mt" id="phoneCard"><h3>Phone access (companion app)</h3><div id="phoneBody" class="help">Loading...</div></div>
   <div class="card mt"><h3>My 6 pairs</h3><p class="help">Limit the bot to XAUUSD, EURUSD, USDJPY, GBPUSD, AUDUSD and USDCAD (any Exness account suffix). Everything else is excluded from scanning and trading, and shown as "not_in_include_list" on Diagnostics. This changes only which symbols are scanned; every strategy rule and risk limit stays as it is.</p>
   <div class="row"><button class="btn primary" id="p6">Use my 6 pairs only</button><button class="btn" id="pAll">Scan all tradable markets again</button><span class="help" id="pNow"></span></div></div>
   <div class="row mt"><button class="btn primary" id="sv">Save settings</button></div>`;
@@ -297,6 +298,17 @@ const pSettings=guard(async()=>{const d=await loadSettings();
   const setSyms=v=>guard(async()=>{const r=await api("/api/settings",{body:{include_symbols:v,include_categories:"",max_symbols:0}});if(r&&r.ok===false)return;toast(v?"Now scanning only your 6 pairs":"Scanning all tradable markets");pSettings()});
   $("#p6").onclick=setSyms(SIX);$("#pAll").onclick=setSyms("");
   $("#sv").onclick=()=>saveFrom($("#fs"));
+  const drawPhone=async()=>{const el=$("#phoneBody");if(!el)return;let p;try{p=await api("/api/phone")}catch(e){return}
+    const dev=p.devices.map(x=>`<div class="row" style="align-items:center"><span><b>${esc(x.name)}</b> <span class="help">${esc(x.ip||"")} · last seen ${x.last_seen?new Date(x.last_seen*1000).toLocaleString():"never"}</span></span><button class="btn" data-rv="${esc(x.id)}" style="max-width:110px">Revoke</button></div>`).join("")||'<span class="help">No phones paired yet.</span>';
+    el.innerHTML=`<p>Watch the bot from your phone on the <b>same Wi-Fi</b>. The phone can see the chart, positions and signals, press <b>EMERGENCY STOP</b>, and switch between ANALYSIS ONLY and DEMO. It <b>cannot</b> enable REAL, change settings or reset an emergency stop. Off every time the app starts. The link is plain HTTP on your network, so use a Wi-Fi you trust. Windows may ask to allow the app on <b>Private networks</b>: choose Allow.</p>
+     ${p.enabled?`<div class="row"><span>Open on the phone: ${p.urls.map(u=>`<b style="font-size:17px">${esc(u)}</b>`).join(" or ")}</span></div>
+       ${p.pairing?`<div class="row"><span>Pairing code: <b style="font-size:28px;letter-spacing:.15em">${esc(p.pairing.code)}</b> <span class="help">expires in ${p.pairing.expires_in}s, single use</span></span></div>`:p.pairing_locked?`<div class="alert">Pairing locked after too many wrong codes. Wait a few minutes.</div>`:""}
+       <div class="row"><button class="btn primary" id="phPair">New pairing code</button><button class="btn" id="phOff">Disable phone access</button></div>`:`<div class="row"><button class="btn primary" id="phOn">Enable phone access</button></div>`}
+     <div class="mt">${dev}</div>`;
+    const act=(path,body)=>guard(async()=>{await api(path,{body:body||{}});drawPhone()});
+    if($("#phOn"))$("#phOn").onclick=act("/api/phone/enable");if($("#phOff"))$("#phOff").onclick=act("/api/phone/disable");if($("#phPair"))$("#phPair").onclick=act("/api/phone/pair");
+    el.querySelectorAll("[data-rv]").forEach(b=>b.onclick=act("/api/phone/revoke",{id:b.dataset.rv}))};
+  drawPhone();const ph=setInterval(()=>{if(page!=="settings")return clearInterval(ph);drawPhone()},4000);
   $("#aiSave").onclick=guard(async()=>{await api("/api/ai/key",{body:{key:$("#aiKey").value}});$("#aiKey").value="";toast("Key saved")});
   $("#aiClear").onclick=guard(async()=>{await api("/api/ai/key",{body:{key:""}});toast("Key removed")});
   $("#aiTest").onclick=guard(async()=>{const r=await api("/api/ai/test",{body:{}});$("#aiOut").hidden=false;$("#aiOut").textContent=JSON.stringify(r,null,2)})});

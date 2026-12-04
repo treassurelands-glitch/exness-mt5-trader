@@ -103,6 +103,10 @@ def main():
         else:
             open_window(url, "Exness MT5 Trader" + (" - SIMULATOR" if args.simulator else ""))
     finally:
+        try:
+            engine.phone.stop()        # phone access never survives the app
+        except Exception:
+            pass
         engine.stop()                  # positions keep their server-side SL/TP when the app closes
         server.shutdown()
 

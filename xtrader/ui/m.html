@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e141b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon.svg">
+<title>Exness Trader</title>
+<style>
+:root{--bg:#0e141b;--card:#161e28;--line:#263241;--text:#e6edf5;--mute:#8b9bb0;--ok:#2fc58a;--bad:#ef5b5b;--warn:#f0b43c;--accent:#3ea6ff}
+@media(prefers-color-scheme:light){:root{--bg:#f3f6fa;--card:#fff;--line:#d9e1ea;--text:#16202b;--mute:#5d6f84;--ok:#12975f;--bad:#cf3b3b;--warn:#b57a07;--accent:#1769c9}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;padding-top:calc(10px + env(safe-area-inset-top))}
+header b{display:block;font-size:15px}header span{color:var(--mute);font-size:12px}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;border:1px solid var(--line);font-size:12px;color:var(--mute)}
+main{padding:12px 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.card h3{margin:0 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.big{font-size:26px;font-weight:700}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.mute{color:var(--mute)}
+button{font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:12px 14px;min-height:44px;width:100%}
+button.primary{background:var(--accent);border-color:var(--accent);color:#04121f;font-weight:600}
+button.danger{background:var(--bad);border-color:var(--bad);color:#fff;font-weight:700;font-size:17px;min-height:56px}
+input,select{font:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);min-height:44px}
+.row{display:flex;gap:8px;margin-top:8px}.row>*{flex:1}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav button{border:0;border-radius:0;background:none;color:var(--mute);min-height:56px;font-size:12px}nav button.on{color:var(--accent);font-weight:700}
+.item{padding:9px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}.item small{color:var(--mute);display:block}
+.banner{padding:10px 14px;border-radius:10px;margin-bottom:12px;font-weight:600}
+.banner.off{background:#3b2f10;color:#ffd27a}.banner.demo{background:#103b2b;color:#7ff0bd}.banner.em{background:#4a1616;color:#ffb1b1}
+@media(prefers-color-scheme:light){.banner.off{background:#fff0c9;color:#6b4a00}.banner.demo{background:#d5f5e6;color:#0b5a3b}.banner.em{background:#ffe0e0;color:#8a1b1b}}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);max-width:92vw;padding:16px}dialog::backdrop{background:#0009}
+canvas{width:100%;height:340px;display:block}.help{color:var(--mute);font-size:12px}
+</style></head><body>
+<header><b id="hT">Exness Trader</b><span id="hS">Not paired</span></header>
+<main id="main"></main>
+<nav id="nav" hidden><button data-p="status" class="on">Status</button><button data-p="chart">Chart</button><button data-p="pos">Positions</button><button data-p="sig">Signals</button><button data-p="log">Log</button></nav>
+<dialog id="dlg"><div id="dB"></div><div class="row"><button id="dN">Cancel</button><button id="dY" class="primary">Confirm</button></div></dialog>
+<script>
+"use strict";
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let TOKEN="";try{TOKEN=localStorage.getItem("xt_phone")||""}catch(e){}
+let page="status",timers=[],S=null,chartSym="",CD=null,busy=false,loadedAt=0;
+const clearT=()=>{timers.forEach(clearInterval);timers=[]};
+async function api(path,body){const o={headers:{"X-Phone-Token":TOKEN,"Content-Type":"application/json"}};if(body!==undefined){o.method="POST";o.body=JSON.stringify(body)}
+  const r=await fetch(path,o);let j={};try{j=await r.json()}catch(e){}
+  if(r.status===401&&path.startsWith("/m/api")){try{localStorage.removeItem("xt_phone")}catch(e){}TOKEN="";clearT();showPair("This phone is no longer paired. Enter a new code from the PC.");throw new Error("unpaired")}
+  if(!r.ok)throw new Error(j.error||("HTTP "+r.status));return j}
+function confirmDlg(html,yes){$("#dB").innerHTML=html;const d=$("#dlg");$("#dN").onclick=()=>d.close();$("#dY").onclick=()=>{d.close();yes()};d.showModal()}
+function toast(m){const t=document.createElement("div");t.textContent=m;t.style.cssText="position:fixed;left:16px;right:16px;bottom:80px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;z-index:20;text-align:center";document.body.appendChild(t);setTimeout(()=>t.remove(),3500)}
+const run=f=>async(...a)=>{try{await f(...a)}catch(e){if(e.message!=="unpaired")toast(e.message)}};
+const money=(v,c)=>v==null?"—":Number(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+(c?" "+c:"");
+
+function showPair(msg){clearT();$("#nav").hidden=true;$("#hS").textContent="Not paired";
+  $("#main").innerHTML=`<div class="card"><h3>Pair this phone</h3><p class="help">${esc(msg||"On the PC open the app, go to Settings, press “Enable phone access” then “New pairing code”. Enter the 6-digit code here. Use only on a Wi-Fi you trust: this link is not encrypted.")}</p>
+   <input id="pc" inputmode="numeric" maxlength="6" placeholder="6-digit code" autocomplete="one-time-code"><div class="row"><input id="pn" placeholder="Phone name" value="My phone" maxlength="30"></div>
+   <div class="row"><button class="primary" id="pg">Pair</button></div></div>`;
+  $("#pg").onclick=run(async()=>{const r=await fetch("/m/pair",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:$("#pc").value,name:$("#pn").value})});const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(j.error||"Pairing failed");TOKEN=j.token;try{localStorage.setItem("xt_phone",TOKEN)}catch(e){}start()})}
+
+function start(){$("#nav").hidden=false;go(page)}
+document.addEventListener("click",e=>{const b=e.target.closest("nav button");if(b){document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));go(b.dataset.p)}});
+function go(p){page=p;clearT();({status:pStatus,chart:pChart,pos:pPos,sig:pSig,log:pLog})[p]();}
+function header(){if(!S)return;const a=S.account;$("#hT").textContent=(S.mode.label||"")+(S.halts&&S.halts.emergency?" · EMERGENCY":"");
+  $("#hS").textContent=a?`${a.mode} ${a.login} · ${S.connection} · ${S.device||""}`:S.connection}
+
+/* ---------------- Status + the two controls ---------------- */
+const pStatus=run(async()=>{const draw=async()=>{S=await api("/m/api/state");header();const a=S.account||{},em=S.halts&&S.halts.emergency,m=S.mode.mode;
+  const banner=em?`<div class="banner em">EMERGENCY STOP is latched. Reset it on the PC before trading can resume.</div>`:m==="DEMO"?`<div class="banner demo">DEMO EXECUTION is ON: the bot places orders on the demo account.</div>`:`<div class="banner off">ANALYSIS ONLY: signals are shown, no orders are placed.</div>`;
+  const halts=Object.entries(S.halts||{}).filter(([k])=>k!=="emergency").map(([k,v])=>`<div class="warn">${esc(k)}: ${esc(v)}</div>`).join("");
+  $("#main").innerHTML=banner+`<div class="grid"><div class="card"><h3>Balance</h3><div class="big">${money(a.balance)}</div><span class="mute">${esc(a.currency||"")}</span></div><div class="card"><h3>Equity</h3><div class="big">${money(a.equity)}</div><span class="mute">${esc(a.currency||"")}</span></div></div>
+   <div class="card"><h3>Today</h3>${S.risk&&S.risk.daily_loss_pct!=null?`Daily loss ${Number(S.risk.daily_loss_pct).toFixed(2)}% · drawdown ${Number(S.risk.drawdown_pct||0).toFixed(2)}%`:"—"}<br>Scanner: ${S.scan.accepted} accepted · ${S.scan.symbols} symbols<br><span class="help">${esc(S.scan.coverage||"")}</span>${halts}</div>
+   <div class="card"><h3>Execution</h3><div class="row"><button id="bOff" ${m==="OFF"?'class="primary"':""}>Analysis only</button><button id="bDemo" ${m==="DEMO"?'class="primary"':""} ${em?"disabled":""}>Enable DEMO</button></div>
+   <p class="help">REAL money execution can only be enabled on the PC, with its typed confirmation. The phone cannot do it.</p></div>
+   <div class="card"><h3>Emergency</h3><button class="danger" id="bEm">EMERGENCY STOP</button><p class="help">Stops all new orders, closes this bot's positions and cancels its pending orders. It can only be reset on the PC.</p></div>`;
+  $("#bOff").onclick=run(async()=>{await api("/m/api/mode",{mode:"OFF"});toast("Analysis only");draw()});
+  $("#bDemo").onclick=()=>confirmDlg(`<b>Enable DEMO execution?</b><p>The bot will place orders automatically on the connected <b>DEMO</b> account (${esc(a.login||"")}) when a valid setup closes.</p>`,run(async()=>{await api("/m/api/mode",{mode:"DEMO"});toast("DEMO execution ON");draw()}));
+  $("#bEm").onclick=()=>confirmDlg(`<b class="bad">EMERGENCY STOP</b><p>This closes the bot's open positions and blocks all trading until you reset it on the PC.</p>`,run(async()=>{const r=await api("/m/api/emergency_stop",{});toast(r.confirmed_flat===true?"Stopped. Confirmed flat.":"Stopped. CHECK POSITIONS: not confirmed flat.");draw()}))};
+  await draw();timers.push(setInterval(run(draw),3000))});
+
+/* ---------------- Positions ---------------- */
+const pPos=run(async()=>{const draw=async()=>{const d=await api("/m/api/positions");
+  $("#main").innerHTML=`<div class="card"><h3>Open positions (${d.positions.length})</h3>${d.positions.map(p=>`<div class="item"><b>${esc(p.symbol)}</b> <span class="${p.side==="BUY"?"ok":"bad"}">${esc(p.side)}</span> ${p.volume} lots<small>open ${p.price_open} · SL ${p.sl||"—"} · TP ${p.tp||"—"}${p.ours?"":" · manual"}</small><b class="${p.profit>=0?"ok":"bad"}">${money(p.profit)}</b></div>`).join("")||'<span class="mute">No open positions.</span>'}</div>
+  ${d.orders.length?`<div class="card"><h3>Pending orders</h3>${d.orders.map(o=>`<div class="item">${esc(o.symbol)} ${esc(o.type||"")} ${o.volume||""} @ ${o.price||""}</div>`).join("")}</div>`:""}`};
+  await draw();timers.push(setInterval(run(draw),3000))});
+
+/* ---------------- Signals ---------------- */
+const pSig=run(async()=>{const draw=async()=>{const d=await api("/m/api/signals");
+  const row=r=>`<div class="item"><b>${esc(r.symbol)}</b> <span class="${r.side==="BUY"?"ok":"bad"}">${esc(r.side||"")}</span> <span class="pill">${esc(r.state)}</span><small>${esc(r.summary||"")}</small></div>`;
+  $("#main").innerHTML=`<div class="card"><h3>Accepted setups (${d.accepted.length})</h3>${d.accepted.map(row).join("")||'<span class="mute">None right now. Setups appear only when a candle closes with every required check passing.</span>'}</div>
+   <div class="card"><h3>Recently rejected</h3>${d.rejected.map(row).join("")||'<span class="mute">None.</span>'}</div><p class="help">${esc(d.coverage)}</p>`};
+  await draw();timers.push(setInterval(run(draw),5000))});
+
+/* ---------------- Log ---------------- */
+const pLog=run(async()=>{const d=await api("/m/api/audit?limit=40");
+  $("#main").innerHTML=`<div class="card"><h3>Decision log</h3>${d.rows.map(r=>`<div class="item"><b>${esc(r.symbol)}</b> ${esc(r.side||"")} <span class="pill">${esc(r.kind)}${r.accepted?" · accepted":""}</span><small>${new Date(r.ts*1000).toLocaleString()} · ${esc(r.summary||"")}</small></div>`).join("")||'<span class="mute">Nothing yet.</span>'}</div>`});
+
+/* ---------------- Chart (closed candles + live forming candle, ~1.5 s) ---------------- */
+const pChart=run(async()=>{const syms=(await api("/m/api/symbols")).symbols;
+  if(!chartSym){const sg=await api("/m/api/signals");chartSym=(sg.accepted[0]&&sg.accepted[0].symbol)||syms[0]||""}
+  $("#main").innerHTML=`<div class="row"><select id="cs">${syms.map(s=>`<option ${s===chartSym?"selected":""}>${esc(s)}</option>`).join("")}</select></div><div class="card" style="padding:6px;margin-top:10px"><canvas id="cv"></canvas></div><div class="help" id="ci"></div>`;
+  const full=run(async()=>{if(busy)return;busy=true;try{CD=await api("/m/api/chart?symbol="+encodeURIComponent(chartSym)+"&bars=100");loadedAt=Date.now();draw()}finally{busy=false}});
+  const live=async()=>{if(busy||!CD||CD.symbol!==chartSym)return;busy=true;try{const l=await api("/m/api/chart/live?symbol="+encodeURIComponent(chartSym));const lastT=CD.candles.length?CD.candles[CD.candles.length-1].t:null;
+    CD.forming=l.forming;CD.tick=l.tick;if(l.last_closed_t!=null&&lastT!=null&&l.last_closed_t>lastT||Date.now()-loadedAt>30000){busy=false;await full();return}draw()}catch(e){}finally{busy=false}};
+  $("#cs").onchange=e=>{chartSym=e.target.value;full()};await full();timers.push(setInterval(live,1500))});
+function draw(){const d=CD,cv=$("#cv");if(!d||!cv)return;const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext("2d");g.scale(dpr,dpr);
+  const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim(),C={line:css("--line"),mute:css("--mute"),ok:css("--ok"),bad:css("--bad"),warn:css("--warn"),acc:css("--accent")};
+  const cn=d.candles.length,cs=d.forming?d.candles.concat([{...d.forming,forming:true}]):d.candles,n=cs.length,L=4,R=58,T=6,B=18,pw=W-L-R,ph=H-T-B;
+  let hi=Math.max(...cs.map(c=>c.h)),lo=Math.min(...cs.map(c=>c.l));const pad=(hi-lo)*.05||1e-6;hi+=pad;lo-=pad;const y=v=>T+(hi-v)/(hi-lo)*ph,x=i=>L+(i+.5)*pw/n,bw=Math.max(1.5,pw/n*.62);
+  g.font="10px system-ui";g.textBaseline="middle";
+  for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,yy=y(v);g.strokeStyle=C.line;g.beginPath();g.moveTo(L,yy);g.lineTo(L+pw,yy);g.stroke();g.fillStyle=C.mute;g.fillText(v.toFixed(d.digits),L+pw+3,yy)}
+  const lv=d.levels||{};g.setLineDash([4,4]);["P","R1","S1"].forEach(k=>{if(lv[k]==null||lv[k]<lo||lv[k]>hi)return;g.strokeStyle=k==="P"?C.warn:k[0]==="R"?C.bad:C.ok;g.globalAlpha=.55;g.beginPath();g.moveTo(L,y(lv[k]));g.lineTo(L+pw,y(lv[k]));g.stroke();g.globalAlpha=1});g.setLineDash([]);
+  cs.forEach((c,i)=>{const col=c.c>=c.o?C.ok:C.bad;g.strokeStyle=col;g.fillStyle=col;g.beginPath();g.moveTo(x(i),y(c.h));g.lineTo(x(i),y(c.l));g.stroke();const t0=y(Math.max(c.o,c.c)),h0=Math.max(1,Math.abs(y(c.o)-y(c.c)));
+    if(c.forming){g.globalAlpha=.55;g.fillRect(x(i)-bw/2,t0,bw,h0);g.globalAlpha=1;g.strokeRect(x(i)-bw/2,t0,bw,h0)}else g.fillRect(x(i)-bw/2,t0,bw,h0)});
+  const line=(k,col)=>{g.strokeStyle=col;g.lineWidth=1.3;g.beginPath();let on=false;cs.forEach((c,i)=>{if(c[k]==null){on=false;return}on?g.lineTo(x(i),y(c[k])):g.moveTo(x(i),y(c[k]));on=true});g.stroke();g.lineWidth=1};line("ema_f",C.acc);line("ema_s",C.warn);
+  (d.markers||[]).forEach(m=>{const c=cs[m.i];if(!c)return;const buy=m.side==="BUY",xx=x(m.i),yy=buy?y(c.l)+10:y(c.h)-10,s=5;g.beginPath();if(buy){g.moveTo(xx,yy-s);g.lineTo(xx-s,yy+s*.6);g.lineTo(xx+s,yy+s*.6)}else{g.moveTo(xx,yy+s);g.lineTo(xx-s,yy-s*.6);g.lineTo(xx+s,yy-s*.6)}g.closePath();
+    const col=buy?C.ok:C.bad;if(m.kind.endsWith("ACCEPTED")){g.fillStyle=col;g.fill()}else if(m.kind.endsWith("REJECTED")){g.strokeStyle=col;g.stroke()}else{g.fillStyle=C.mute;g.globalAlpha=.5;g.fill();g.globalAlpha=1}});
+  if(d.tick&&d.tick.bid>=lo&&d.tick.bid<=hi){const v=d.tick.bid,yy=y(v),lab=v.toFixed(d.digits),w=g.measureText(lab).width+6;g.strokeStyle=C.acc;g.beginPath();g.moveTo(L,yy);g.lineTo(L+pw,yy);g.stroke();g.fillStyle=C.acc;g.fillRect(L+pw,yy-8,w,16);g.fillStyle="#04121f";g.fillText(lab,L+pw+3,yy)}
+  $("#ci").textContent=`${d.symbol} · ${d.timeframe} · ${cn} closed + live candle · bid ${d.tick?d.tick.bid:"—"} / ask ${d.tick?d.tick.ask:"—"}. Signals use closed candles only. View only.`}
+
+if(TOKEN)start();else showPair();
+</script></body></html>

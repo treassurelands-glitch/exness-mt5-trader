@@ -20,6 +20,7 @@ from .backtest import load_csv, run_backtest
 from .broker.base import BrokerError
 from .config import Settings, TF_MINUTES, data_dir
 from .engine import Engine, ModeError
+from .phone import PhoneBridge, PhoneError
 
 
 def resource_dir() -> Path:
@@ -31,6 +32,8 @@ def create_app(engine: Engine, token: str, port: int) -> Flask:
     app = Flask(__name__)
     app.config["JSON_SORT_KEYS"] = False
     host_ok = {f"127.0.0.1:{port}", f"localhost:{port}"}
+    phone = getattr(engine, "phone", None) or PhoneBridge(engine)      # optional phone companion; OFF until the user enables it
+    engine.phone = phone
 
     @app.before_request
     def guard():
@@ -57,6 +60,10 @@ def create_app(engine: Engine, token: str, port: int) -> Flask:
     @app.errorhandler(BrokerError)
     def _be(e):
         return err(str(e), 502)
+
+    @app.errorhandler(PhoneError)
+    def _pe(e):
+        return err(str(e), 409)
 
     @app.errorhandler(ModeError)
     def _me(e):
@@ -187,6 +194,30 @@ def create_app(engine: Engine, token: str, port: int) -> Flask:
     def clear_halt(name):
         engine.clear_halt(name)
         return jsonify(ok=True)
+
+    # ---------------------------------------------------------------- phone companion (managed from the PC only)
+    @app.get("/api/phone")
+    def phone_status():
+        return jsonify(phone.status())
+
+    @app.post("/api/phone/enable")
+    def phone_enable():
+        return jsonify(phone.start())
+
+    @app.post("/api/phone/disable")
+    def phone_disable():
+        phone.stop()
+        return jsonify(phone.status())
+
+    @app.post("/api/phone/pair")
+    def phone_pair():
+        phone.new_pairing()
+        return jsonify(phone.status())
+
+    @app.post("/api/phone/revoke")
+    def phone_revoke():
+        ok = phone.revoke(str((request.get_json(silent=True) or {}).get("id", "")))
+        return jsonify(ok=ok, **phone.status()) if ok else err("unknown device", 404)
 
     # ---------------------------------------------------------------- settings
     @app.get("/api/settings")
