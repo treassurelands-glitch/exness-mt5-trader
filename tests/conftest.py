@@ -33,7 +33,7 @@ def make_engine(env, broker_cls=SimBroker):
     return e, b
 
 
-def forced_decision(e, sym="SIM_EURUSD", side="BUY", dist_atr=1.0):
+def forced_decision(e, sym="SIM_EURUSD", side="BUY", dist_atr=2.0):
     """A setup that looks accepted; used to exercise execution + risk layers deterministically."""
     tk = e.broker.tick(sym)
     sp = e.specs[sym]
