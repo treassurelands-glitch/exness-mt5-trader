@@ -199,7 +199,7 @@ def test_nothing_outside_the_allow_list_is_reachable_from_the_phone(pb):
     tok = pair(br)
     desktop_only = ["/api/state", "/api/settings", "/api/connect", "/api/disconnect", "/api/diagnostics", "/api/ai/key", "/api/backtest", "/api/phone",
                     "/api/phone/enable", "/api/emergency_reset", "/api/halts/emergency/clear", "/api/positions/1/close", "/api/orders/1/cancel",
-                    "/m/api/settings", "/m/api/connect", "/m/api/emergency_reset", "/m/api/positions/1/close", "/m/api/diagnostics", "/m/api/ai/key", "/m/api/phone"]
+                    "/m/api/settings", "/m/api/connect", "/m/api/emergency_reset", "/m/api/diagnostics", "/m/api/ai/key", "/m/api/phone"]
     for p in desktop_only:
         for method in ("GET", "POST"):
             r = req(br, method, p, token=tok)
@@ -299,3 +299,61 @@ def test_phone_page_ships_and_has_no_desktop_secrets():
     html = (Path(ph.__file__).parent / "ui" / "m.html").read_text("utf-8")
     assert "__XT_TOKEN__" not in html and "X-XT-Token" not in html and "/api/settings" not in html
     assert "/m/api/emergency_stop" in html and "REAL money execution can only be enabled on the PC" in html
+
+
+# ------------------------------------------------------------------ close one of the bot's own positions
+def _open_bot_position(e, b):
+    e.set_mode("DEMO")
+    d = forced_decision(e)
+    assert e._execute(d, e.specs[d.symbol], e.broker.account(), e.server_now() - 5, 0) == "FILLED"
+    return b.positions()[0]
+
+
+def test_phone_can_close_a_bot_position_and_result_comes_from_the_broker(pb):
+    br, e, b = pb
+    tok = pair(br, "Closer")
+    p = _open_bot_position(e, b)
+    assert req(br, "POST", f"/m/api/positions/{p.ticket}/close", remote="192.168.9.9").status_code == 401        # needs a token
+    r = req(br, "POST", f"/m/api/positions/{p.ticket}/close", token=tok)
+    assert r.status_code == 200 and r.get_json()["ok"] is True and b.positions() == []
+    assert any("Closer" in x["msg"] and "CLOSED" in x["msg"] for x in e.db.events(30))
+    assert req(br, "POST", f"/m/api/positions/{p.ticket}/close", token=tok).status_code == 404            # already closed
+
+
+def test_phone_close_failure_is_reported_honestly(pb):
+    br, e, b = pb
+    tok = pair(br)
+    p = _open_bot_position(e, b)
+    b.fail_close.add(p.ticket)
+    j = req(br, "POST", f"/m/api/positions/{p.ticket}/close", token=tok).get_json()
+    assert j["ok"] is False and len(b.positions()) == 1
+    assert any("FAILED" in x["msg"] for x in e.db.events(30))
+
+
+def test_phone_cannot_close_manual_positions(pb):
+    from xtrader.broker.base import Position
+    br, e, b = pb
+    tok = pair(br)
+    b._pos[77] = Position(77, "SIM_EURUSD", "BUY", 0.1, 1.08, 1.07, 1.1, 1.08, 0, 0, time.time(), 555, "manual")
+    r = req(br, "POST", "/m/api/positions/77/close", token=tok)
+    assert r.status_code == 403 and 77 in b._pos
+
+
+@pytest.mark.parametrize("page", ["m.html", "index.html"])
+def test_page_scripts_have_valid_javascript_syntax(page, tmp_path):
+    """Python tests never execute the pages' JavaScript, so a stray brace would ship unnoticed. Syntax-check every inline script with node."""
+    import re
+    import shutil
+    import subprocess
+    from pathlib import Path
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed here")
+    html = (Path(ph.__file__).parent / "ui" / page).read_text("utf-8")
+    scripts = re.findall(r"<script[^>]*>(.*?)</script>", html, flags=re.S)
+    assert scripts, "page has no inline script"
+    for i, js in enumerate(scripts):
+        f = tmp_path / f"{page}.{i}.js"
+        f.write_text(js, "utf-8")
+        r = subprocess.run([node, "--check", str(f)], capture_output=True, text=True, timeout=60)
+        assert r.returncode == 0, f"{page} script {i}: {r.stderr[:400]}"

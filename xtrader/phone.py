@@ -10,8 +10,9 @@ Security model
   * Host header must be a private IP literal / localhost / *.local on our port (blocks DNS rebinding); Origin, if sent, must match; no CORS
   * pairing: the desktop shows a one-time 6-digit code (5 min, single use, lock-out after 5 wrong tries); the phone swaps it for a long random
     device token. Only a SHA-256 hash of the token is stored. Devices can be revoked from the desktop.
-  * allow-listed endpoints only. NOT reachable from the phone: settings, connect/disconnect, API keys, close/cancel orders, emergency RESET,
-    diagnostics, backtests. The phone can: view, press EMERGENCY STOP, switch mode between ANALYSIS ONLY and DEMO.
+  * allow-listed endpoints only. NOT reachable from the phone: settings, connect/disconnect, API keys, cancel orders, emergency RESET,
+    diagnostics, backtests. The phone can: view, press EMERGENCY STOP, switch mode between ANALYSIS ONLY and DEMO, and close one of the
+    BOT's own positions (never a manual one).
     REAL execution can never be enabled from the phone (403) - it needs the typed confirmation on the PC.
   * every phone action is written to the event log with the device name and address
   * plain HTTP on the local network (no TLS): use only on a Wi-Fi you trust
@@ -357,6 +358,19 @@ class PhoneBridge:
                 d["ours"] = p.magic == e.s.order_magic
                 out.append(d)
             return jsonify(positions=out, orders=[o.to_dict() for o in e.broker.orders()])
+
+        @app.post("/m/api/positions/<int:ticket>/close")
+        def close_position(ticket):
+            """Close ONE of this bot's own positions (manual trades are managed in the MT5 app). The result is what the terminal confirmed."""
+            name, ip = who()
+            pos = next((p for p in e.broker.positions() if p.ticket == ticket), None)
+            if pos is None:
+                return err("Position not found (already closed?)", 404)
+            if pos.magic != e.s.order_magic:
+                return err("This is a manual position, not one of the bot's. Close it in the MT5 app.", 403)
+            r = e.broker.close_position(ticket)
+            e.log("WARN" if r.ok else "ERROR", f"Close of {pos.symbol} #{ticket} requested from phone '{name}' ({ip}): {'CLOSED' if r.ok else 'FAILED'} - {r.message}")
+            return jsonify(ok=r.ok, message=r.message, status=r.status, symbol=pos.symbol)
 
         @app.get("/m/api/signals")
         def signals():

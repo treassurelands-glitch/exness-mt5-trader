@@ -55,11 +55,11 @@ DNS-rebinding / cross-site) and no CORS. The MT5 link itself is the official `Me
 passwords entered for optional login are used once and never stored. Only one app instance can run (prevents duplicate trading).
 
 ## Phone companion
-Settings -> **Phone access** -> Enable, then **New pairing code**. On a phone on the same Wi-Fi open the address shown (e.g. `http://192.168.1.23:8765`), enter the 6-digit code, then use the browser's "Add to Home screen". The phone shows status, chart, positions, signals and log, and has **Emergency Stop** and an **Analysis only / DEMO** switch. It cannot enable REAL, change settings or reset an emergency stop. Off every time the app starts; plain HTTP, so trusted Wi-Fi only; Windows may ask to allow the app on Private networks.
+Settings -> **Phone access** -> Enable, then **New pairing code**. On a phone on the same Wi-Fi open the address shown (e.g. `http://192.168.1.23:8765`), enter the 6-digit code, then use the browser's "Add to Home screen". The phone shows status, chart, positions, signals and log, and has **Emergency Stop**, an **Analysis only / DEMO** switch and a **Close position** button for the bot's own positions. It cannot enable REAL, change settings or reset an emergency stop. Off every time the app starts; plain HTTP, so trusted Wi-Fi only; Windows may ask to allow the app on Private networks.
 
 ## What has and has not been verified
 See `docs/VERIFICATION_REPORT.md` for the item-by-item result (PASS / FAIL / NOT TESTED) with evidence and limitations.
-* **Verified (automated, 199 tests incl. slow replay):** indicators, strategy, backtester, every risk gate, exact Decimal volume-step rounding (steps
+* **Verified (automated, 204 tests incl. slow replay):** indicators, strategy, backtester, every risk gate, exact Decimal volume-step rounding (steps
   0.01/0.1/0.25/0.5/1.0, never rounded up), emergency-stop vs order-submission mutual exclusion with a final re-check before `order_send`,
   DONE/PLACED/PARTIAL/rejected handling and reconciliation without blind retries, full-universe scanning (~1500-symbol test), mode confirmation rules,
   and the MT5 bridge against a **fake** `MetaTrader5` module. These use the offline simulator / fakes and are **not** tests of a real Exness terminal.

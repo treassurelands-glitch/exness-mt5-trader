@@ -79,8 +79,9 @@ const pStatus=run(async()=>{const draw=async()=>{S=await api("/m/api/state");hea
 
 /* ---------------- Positions ---------------- */
 const pPos=run(async()=>{const draw=async()=>{const d=await api("/m/api/positions");
-  $("#main").innerHTML=`<div class="card"><h3>Open positions (${d.positions.length})</h3>${d.positions.map(p=>`<div class="item"><b>${esc(p.symbol)}</b> <span class="${p.side==="BUY"?"ok":"bad"}">${esc(p.side)}</span> ${p.volume} lots<small>open ${p.price_open} · SL ${p.sl||"—"} · TP ${p.tp||"—"}${p.ours?"":" · manual"}</small><b class="${p.profit>=0?"ok":"bad"}">${money(p.profit)}</b></div>`).join("")||'<span class="mute">No open positions.</span>'}</div>
-  ${d.orders.length?`<div class="card"><h3>Pending orders</h3>${d.orders.map(o=>`<div class="item">${esc(o.symbol)} ${esc(o.type||"")} ${o.volume||""} @ ${o.price||""}</div>`).join("")}</div>`:""}`};
+  $("#main").innerHTML=`<div class="card"><h3>Open positions (${d.positions.length})</h3>${d.positions.map(p=>`<div class="item"><b>${esc(p.symbol)}</b> <span class="${p.side==="BUY"?"ok":"bad"}">${esc(p.side)}</span> ${p.volume} lots<small>open ${p.price_open} · SL ${p.sl||"—"} · TP ${p.tp||"—"}${p.ours?"":" · manual"}</small><b class="${p.profit>=0?"ok":"bad"}">${money(p.profit)}</b>${p.ours?`<div class="row"><button data-close="${p.ticket}" data-sym="${esc(p.symbol)}">Close position</button></div>`:`<small>Manual position: close it in the MT5 app.</small>`}</div>`).join("")||'<span class="mute">No open positions.</span>'}</div>
+  ${d.orders.length?`<div class="card"><h3>Pending orders</h3>${d.orders.map(o=>`<div class="item">${esc(o.symbol)} ${esc(o.type||"")} ${o.volume||""} @ ${o.price||""}</div>`).join("")}</div>`:""}`;
+  document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>confirmDlg(`<b>Close ${esc(b.dataset.sym)}?</b><p>The bot's position will be closed at market now.</p>`,run(async()=>{const r=await api("/m/api/positions/"+b.dataset.close+"/close",{});toast(r.ok?"Closed "+r.symbol:"NOT closed: "+r.message);pPos()})))};
   await draw();timers.push(setInterval(run(draw),3000))});
 
 /* ---------------- Signals ---------------- */
