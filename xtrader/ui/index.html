@@ -219,7 +219,7 @@ async function showAudit(id){const r=await api("/api/audit/"+id);const d=r.detai
 
 
 /* ---------------- Chart (read-only; closed candles, same features as the scanner) ---------------- */
-let chartSym="",chartTimer=null,chartData=null;
+let chartSym="",chartTimer=null,liveTimer=null,chartData=null,chartBusy=false,chartLoadedAt=0;
 const pChart=guard(async()=>{
   $("#main").innerHTML=`<h2>Chart</h2><div class="row"><input id="chS" list="chL" placeholder="Symbol, e.g. EURUSDm" style="max-width:220px" value="${esc(chartSym)}"><datalist id="chL"></datalist>
    <select id="chB" style="max-width:130px"><option>80</option><option selected>150</option><option>250</option><option>400</option></select><button class="btn" id="chR">Load</button><span class="help" id="chI"></span></div>
@@ -227,14 +227,20 @@ const pChart=guard(async()=>{
    <div class="help mt" id="chLg"></div><div class="card mt" id="chD"></div>`;
   try{const sc=await api("/api/scanner");const rows=sc.rows;$("#chL").innerHTML=rows.map(r=>`<option value="${esc(r.symbol)}">`).join("");
     if(!chartSym){const pick=rows.find(r=>["ACCEPTED","TRADED"].includes(r.state))||rows.find(r=>r.side)||rows.find(r=>r.state==="NO_SETUP"||r.state==="REJECTED")||rows[0];chartSym=pick?pick.symbol:"";$("#chS").value=chartSym}}catch(e){}
-  const go=guard(async()=>{chartSym=$("#chS").value.trim();if(!chartSym)return;chartData=await api("/api/chart?symbol="+encodeURIComponent(chartSym)+"&bars="+$("#chB").value);drawChart()});
+  const go=guard(async()=>{chartSym=$("#chS").value.trim();if(!chartSym||chartBusy)return;chartBusy=true;try{chartData=await api("/api/chart?symbol="+encodeURIComponent(chartSym)+"&bars="+$("#chB").value);chartLoadedAt=Date.now();drawChart()}finally{chartBusy=false}});
+  // fast lane: tick + forming candle straight from the terminal about once a second; a full reload only when a candle closes or every 30 s
+  const live=async()=>{if(page!=="chart"){clearInterval(liveTimer);return}if(chartBusy||!chartData||chartSym!==chartData.symbol)return;chartBusy=true;
+    try{const l=await api("/api/chart/live?symbol="+encodeURIComponent(chartSym));const lastT=chartData.candles.length?chartData.candles[chartData.candles.length-1].t:null;
+      chartData.forming=l.forming;chartData.tick=l.tick;chartData.liveAt=Date.now();
+      if(l.last_closed_t!=null&&lastT!=null&&l.last_closed_t>lastT||Date.now()-chartLoadedAt>30000){chartBusy=false;await go();return}
+      drawChart()}catch(e){}finally{chartBusy=false}};
   $("#chR").onclick=go;$("#chS").onchange=go;$("#chB").onchange=go;
   window.onresize=()=>{if(page==="chart"&&chartData)drawChart()};
-  await go();clearInterval(chartTimer);chartTimer=setInterval(()=>{if(page!=="chart")return clearInterval(chartTimer);go()},10000)});
+  await go();clearInterval(chartTimer);clearInterval(liveTimer);liveTimer=setInterval(live,1000)});
 function drawChart(){const d=chartData,cv=$("#chC");if(!d||!cv)return;
   const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext("2d");g.scale(dpr,dpr);
   const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();const C={line:css("--line"),mute:css("--mute"),ok:css("--ok"),bad:css("--bad"),warn:css("--warn"),acc:css("--accent"),text:css("--text")};
-  const cs=d.candles,n=cs.length,L=8,R=64,T=8,volH=Math.round(H*.14),B=volH+22,pw=W-L-R,ph=H-T-B;
+  const closedN=d.candles.length,cs=d.forming?d.candles.concat([{...d.forming,forming:true}]):d.candles,n=cs.length,L=8,R=64,T=8,volH=Math.round(H*.14),B=volH+22,pw=W-L-R,ph=H-T-B;
   const lv=d.levels||{},lvArr=["P","R1","R2","S1","S2"].filter(k=>lv[k]!=null);
   let hi=Math.max(...cs.map(c=>c.h)),lo=Math.min(...cs.map(c=>c.l));const pad=(hi-lo)*.04;hi+=pad;lo-=pad;
   const y=v=>T+(hi-v)/(hi-lo)*ph,x=i=>L+(i+.5)*pw/n,bw=Math.max(1.5,pw/n*.62),vmax=Math.max(...cs.map(c=>c.v))||1;
@@ -242,19 +248,20 @@ function drawChart(){const d=chartData,cv=$("#chC");if(!d||!cv)return;
   for(let k=0;k<=5;k++){const v=lo+(hi-lo)*k/5,yy=y(v);g.strokeStyle=C.line;g.beginPath();g.moveTo(L,yy);g.lineTo(L+pw,yy);g.stroke();g.fillStyle=C.mute;g.fillText(v.toFixed(d.digits),L+pw+4,yy)}
   g.setLineDash([4,4]);lvArr.forEach(k=>{if(lv[k]<lo||lv[k]>hi)return;g.strokeStyle=k==="P"?C.warn:(k[0]==="R"?C.bad:C.ok);g.globalAlpha=.55;g.beginPath();g.moveTo(L,y(lv[k]));g.lineTo(L+pw,y(lv[k]));g.stroke();g.globalAlpha=1;g.fillStyle=C.mute;g.fillText(k,L+4,y(lv[k])-6)});g.setLineDash([]);
   cs.forEach((c,i)=>{const up=c.c>=c.o,col=up?C.ok:C.bad;g.strokeStyle=col;g.fillStyle=col;g.beginPath();g.moveTo(x(i),y(c.h));g.lineTo(x(i),y(c.l));g.stroke();
-    const t0=y(Math.max(c.o,c.c)),h0=Math.max(1,Math.abs(y(c.o)-y(c.c)));g.fillRect(x(i)-bw/2,t0,bw,h0);
+    const t0=y(Math.max(c.o,c.c)),h0=Math.max(1,Math.abs(y(c.o)-y(c.c)));if(c.forming){g.globalAlpha=.55;g.fillRect(x(i)-bw/2,t0,bw,h0);g.globalAlpha=1;g.strokeRect(x(i)-bw/2,t0,bw,h0)}else g.fillRect(x(i)-bw/2,t0,bw,h0);
     g.globalAlpha=.35;const vh=c.v/vmax*volH;g.fillRect(x(i)-bw/2,H-18-vh,bw,vh);g.globalAlpha=1});
   const line=(key,col)=>{g.strokeStyle=col;g.lineWidth=1.4;g.beginPath();let on=false;cs.forEach((c,i)=>{if(c[key]==null){on=false;return}on?g.lineTo(x(i),y(c[key])):g.moveTo(x(i),y(c[key]));on=true});g.stroke();g.lineWidth=1};
   line("ema_f",C.acc);line("ema_s",C.warn);line("sma",C.mute);
   (d.markers||[]).forEach(m=>{const c=cs[m.i];if(!c)return;const buy=m.side==="BUY",xx=x(m.i),yy=buy?y(c.l)+12:y(c.h)-12,s=6;
     g.beginPath();if(buy){g.moveTo(xx,yy-s);g.lineTo(xx-s,yy+s*.6);g.lineTo(xx+s,yy+s*.6)}else{g.moveTo(xx,yy+s);g.lineTo(xx-s,yy-s*.6);g.lineTo(xx+s,yy-s*.6)}g.closePath();
     const col=buy?C.ok:C.bad;if(m.kind.endsWith("ACCEPTED")){g.fillStyle=col;g.fill()}else if(m.kind.endsWith("REJECTED")){g.strokeStyle=col;g.lineWidth=1.6;g.stroke();g.lineWidth=1}else{g.fillStyle=C.mute;g.globalAlpha=.6;g.fill();g.globalAlpha=1}});
-  if(d.tick){[["bid",d.tick.bid],["ask",d.tick.ask]].forEach(([k,v])=>{if(v<lo||v>hi)return;g.strokeStyle=C.acc;g.globalAlpha=.5;g.beginPath();g.moveTo(L,y(v));g.lineTo(L+pw,y(v));g.stroke();g.globalAlpha=1})}
-  const t0=new Date(cs[0].t*1000),t1=new Date(cs[n-1].t*1000);g.fillStyle=C.mute;g.textBaseline="alphabetic";g.fillText(t0.toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}),L,H-4);const e=t1.toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});g.fillText(e,L+pw-g.measureText(e).width,H-4);
+  if(d.tick){[["bid",d.tick.bid],["ask",d.tick.ask]].forEach(([k,v])=>{if(v<lo||v>hi)return;g.strokeStyle=C.acc;g.globalAlpha=k==="bid"?.9:.45;g.setLineDash(k==="bid"?[]:[3,3]);g.beginPath();g.moveTo(L,y(v));g.lineTo(L+pw,y(v));g.stroke();g.setLineDash([]);g.globalAlpha=1;
+    if(k==="bid"){const lab=v.toFixed(d.digits),w=g.measureText(lab).width+8,yy=y(v);g.fillStyle=C.acc;g.fillRect(L+pw,yy-8,w,16);g.fillStyle="#04121f";g.textBaseline="middle";g.fillText(lab,L+pw+4,yy)}})}
+  g.textBaseline="alphabetic";const t0=new Date(cs[0].t*1000),t1=new Date(cs[n-1].t*1000);g.fillStyle=C.mute;g.textBaseline="alphabetic";g.fillText(t0.toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}),L,H-4);const e=t1.toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});g.fillText(e,L+pw-g.measureText(e).width,H-4);
   const acc=(d.markers||[]).filter(m=>m.kind.endsWith("ACCEPTED")).length,rej=(d.markers||[]).filter(m=>m.kind.endsWith("REJECTED")).length,nov=(d.markers||[]).filter(m=>m.kind==="ENGULF_NO_VOLUME").length;
-  $("#chI").textContent=`${d.symbol} · ${d.timeframe} · ${n} closed candles · bid ${d.tick?d.tick.bid:"—"} / ask ${d.tick?d.tick.ask:"—"} · ${d.trade_mode}`;
-  $("#chLg").innerHTML=`<span style="color:${C.acc}">&#9632;</span> EMA fast &nbsp;<span style="color:${C.warn}">&#9632;</span> EMA slow &nbsp;<span style="color:${C.mute}">&#9632;</span> SMA &nbsp;&nbsp;Dashed: hourly pivot P/R1/R2/S1/S2 &nbsp;&nbsp;Triangles: filled = accepted setup, outline = engulfing but rejected by a check, grey = engulfing but volume rule failed. ${esc(d.note)}`;
-  const last=(d.markers||[]).filter(m=>m.i===n-1)[0];
+  $("#chI").textContent=`${d.symbol} · ${d.timeframe} · ${closedN} closed candles${d.forming?" + 1 forming":""} · bid ${d.tick?d.tick.bid:"—"} / ask ${d.tick?d.tick.ask:"—"} · ${d.trade_mode} · live ~1 s`;
+  $("#chLg").innerHTML=`<span style="color:${C.acc}">&#9632;</span> EMA fast &nbsp;<span style="color:${C.warn}">&#9632;</span> EMA slow &nbsp;<span style="color:${C.mute}">&#9632;</span> SMA &nbsp;&nbsp;Dashed: hourly pivot P/R1/R2/S1/S2 &nbsp;&nbsp;The faded outlined candle on the right is the candle still forming: it is shown live like MT5, but signals are only evaluated after it closes. Triangles: filled = accepted setup, outline = engulfing but rejected by a check, grey = engulfing but volume rule failed. ${esc(d.note)}`;
+  const last=(d.markers||[]).filter(m=>m.i===closedN-1)[0];
   $("#chD").innerHTML=`<h3>Latest closed candle &amp; context</h3><p class="help">Setups in view: <b class="ok">${acc} accepted</b> · <b class="warn">${rej} rejected</b> · ${nov} volume-rule fails. ADR ${d.adr==null?"<b class='bad'>not available</b>":d.adr.toFixed(d.digits)} · range used today ${d.range_used_pct==null?"—":d.range_used_pct+"%"}.<br>${last?esc(last.kind.replace("_"," ").toLowerCase())+": "+esc(last.note):"No engulfing trigger on the latest closed candle. A signal appears here only when a candle closes with a valid setup; the scanner then applies every check and risk gate."}<br>Click any marker row in <b>Decision audit</b> for the full check-by-check explanation. This chart is a view only and never places orders.</p>`;
   cv.onmousemove=ev=>{const r=cv.getBoundingClientRect(),i=Math.floor((ev.clientX-r.left-L)/pw*n);const c=cs[i];cv.title=c?`${new Date(c.t*1000).toLocaleString()}  O ${c.o.toFixed(d.digits)}  H ${c.h.toFixed(d.digits)}  L ${c.l.toFixed(d.digits)}  C ${c.c.toFixed(d.digits)}  V ${c.v}`:""}}
 

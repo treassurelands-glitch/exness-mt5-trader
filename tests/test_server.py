@@ -126,3 +126,20 @@ def test_chart_disconnected_is_a_clean_error(client):
     c, e, b = client
     e.disconnect()
     assert c.get("/api/chart?symbol=SIM_EURUSD", headers=H).status_code == 502
+
+
+def test_chart_live_returns_forming_candle_and_tick_without_touching_closed_data(client):
+    c, e, b = client
+    assert c.get("/api/chart/live?symbol=SIM_EURUSD").status_code == 401
+    assert c.get("/api/chart/live", headers=H).status_code == 400
+    full = c.get("/api/chart?symbol=SIM_EURUSD&bars=60", headers=H).get_json()
+    live = c.get("/api/chart/live?symbol=SIM_EURUSD", headers=H).get_json()
+    tf_s = 15 * 60
+    assert live["tick"]["ask"] >= live["tick"]["bid"]
+    assert live["forming"] is not None and live["forming"]["t"] + tf_s > e.server_now(), "forming candle must be the unfinished one"
+    assert live["forming"]["t"] == full["candles"][-1]["t"] + tf_s, "forming candle directly follows the last closed candle"
+    assert live["last_closed_t"] == full["candles"][-1]["t"]
+    assert full["forming"] is not None and full["forming"]["t"] == live["forming"]["t"]
+    assert all(cd["t"] + tf_s <= e.server_now() for cd in full["candles"]), "closed list never contains the forming candle"
+    c2 = c.get("/api/chart/live?symbol=NOPE", headers=H)
+    assert c2.status_code == 502

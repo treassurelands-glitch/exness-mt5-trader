@@ -863,7 +863,8 @@ class Engine:
         sp = self.specs.get(symbol)
         if not sp:
             raise BrokerError(f"Unknown symbol {symbol}")
-        prim = self._closed(self.broker.rates(symbol, tf, max(s.bars_primary, bars + 250)), tf)
+        raw_prim = self.broker.rates(symbol, tf, max(s.bars_primary, bars + 250))
+        prim = self._closed(raw_prim, tf)
         h1 = self._closed(self.broker.rates(symbol, 60, 300), 60)
         mtf = self._closed(self.broker.rates(symbol, mm, 300), mm)
         d1 = self.broker.rates(symbol, 1440, s.adr_days + 15)       # day in progress kept as a key only (see _scan_symbol)
@@ -889,10 +890,30 @@ class Engine:
         last = f.iloc[-1]
         levels = {k: num(last[k]) for k in ("P", "R1", "R2", "S1", "S2", "pd_hi", "pd_lo", "day_hi", "day_lo")}
         tk = self.broker.tick(symbol)
-        return {"symbol": symbol, "timeframe": s.timeframe, "digits": sp.digits, "candles": candles, "markers": markers, "levels": levels,
+        forming = self._forming_candle(raw_prim, prim)
+        return {"symbol": symbol, "timeframe": s.timeframe, "digits": sp.digits, "forming": forming, "candles": candles, "markers": markers, "levels": levels,
                 "adr": num(last["adr"]), "range_used_pct": None if pd.isna(last["range_used"]) else round(float(last["range_used"]) * 100),
                 "tick": {"bid": tk.bid, "ask": tk.ask} if tk else None, "trade_mode": sp.trade_mode,
-                "note": "Closed candles only. Markers: engulfing candles (green/red = accepted setup, hollow = engulfing but rejected, grey = volume rule failed)."}
+                "note": "Indicators and markers use closed candles only. Markers: engulfing candles (green/red = accepted setup, hollow = engulfing but rejected, grey = volume rule failed)."}
+
+    def _forming_candle(self, raw: pd.DataFrame, closed: pd.DataFrame) -> Optional[dict]:
+        """The candle still being built (display only: it is NEVER used for signals - those wait for the close)."""
+        if raw is None or len(raw) <= len(closed):
+            return None
+        r = raw.iloc[-1]
+        return {"t": int(self._bar_epoch(r["time"])), "o": float(r["open"]), "h": float(r["high"]), "l": float(r["low"]), "c": float(r["close"]), "v": float(r["volume"])}
+
+    def chart_live(self, symbol: str) -> dict:
+        """Cheap, frequent poll for the chart: current tick + the forming candle straight from the terminal (no indicator work)."""
+        if self.conn != "CONNECTED":
+            raise BrokerError("Not connected to the terminal")
+        tf = TF_MINUTES[self.s.timeframe]
+        raw = self.broker.rates(symbol, tf, 2)
+        closed = self._closed(raw, tf)
+        tk = self.broker.tick(symbol)
+        last_closed = int(self._bar_epoch(closed["time"].iloc[-1])) if len(closed) else None
+        return {"symbol": symbol, "forming": self._forming_candle(raw, closed), "last_closed_t": last_closed,
+                "tick": {"bid": tk.bid, "ask": tk.ask, "time": tk.time} if tk else None, "server_time": self.server_now()}
 
     # ------------------------------------------------------------------ views
     def history(self, days=90) -> list[dict]:
