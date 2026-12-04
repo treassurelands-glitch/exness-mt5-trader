@@ -98,6 +98,13 @@ def create_app(engine: Engine, token: str, port: int) -> Flask:
         engine.refresh_symbols()
         return jsonify(ok=True, total=len(engine.specs))
 
+    @app.get("/api/chart")
+    def chart():
+        symbol = request.args.get("symbol", "").strip()
+        if not symbol:
+            return err("symbol is required")
+        return jsonify(engine.chart_data(symbol, max(30, min(int(request.args.get("bars", 150)), 400))))
+
     @app.get("/api/positions")
     def positions():
         out = []

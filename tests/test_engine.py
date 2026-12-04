@@ -252,3 +252,39 @@ def test_break_even_then_trailing_only_tighten(env):
     e.positions = b.positions()
     e._manage(b.account())
     assert b.positions()[0].sl == sl_after
+
+
+def test_live_scan_has_adr_for_the_current_day(env):
+    """Regression: the live path used to drop today's forming D1 candle, leaving ADR empty all day, so every setup was rejected
+    with 'Insufficient history for ATR/ADR'. Live features must carry a real ADR, exactly as the backtest does."""
+    import math
+    from tests.conftest import make_engine
+    e, b = make_engine(env)
+    assert e.cache, "scan must have analysed symbols"
+    for name, c in e.cache.items():
+        adr = c["feat"]["adr"].iloc[-1]
+        assert not math.isnan(adr) and adr > 0, f"{name}: ADR is empty on the live path"
+    assert all(r.get("range_used") is not None for r in e.scanner.values() if r.get("state") in ("NO_SETUP", "REJECTED", "ACCEPTED", "TRADED"))
+
+
+def test_todays_forming_daily_bar_does_not_leak_into_todays_adr(env):
+    """The forming D1 row is only a key: changing today's own high/low must not change today's ADR or previous-day levels."""
+    import pandas as pd
+    from tests.conftest import make_engine
+    from xtrader.indicators import build_features
+    e, b = make_engine(env)
+    s, sym = e.s, "SIM_EURUSD"
+    prim = e._closed(b.rates(sym, 15, s.bars_primary), 15)
+    h1 = e._closed(b.rates(sym, 60, 300), 60)
+    mtf = e._closed(b.rates(sym, 240, 300), 240)
+    d1 = b.rates(sym, 1440, s.adr_days + 15)
+    f1 = build_features(prim, h1, mtf, d1, 15, 240, s)
+    d2 = d1.copy()
+    d2.loc[d2.index[-1], "high"] = d2["high"].iloc[-1] * 1.5          # absurd value on today's forming bar
+    d2.loc[d2.index[-1], "low"] = d2["low"].iloc[-1] * 0.5
+    f2 = build_features(prim, h1, mtf, d2, 15, 240, s)
+    today = prim["time"].iloc[-1].normalize()
+    m = f1["date"] == today
+    assert m.any()
+    for col in ("adr", "pd_hi", "pd_lo"):
+        assert f1.loc[m, col].equals(f2.loc[m, col]), f"{col} for today depends on today's own daily bar (look-ahead)"

@@ -56,7 +56,7 @@ passwords entered for optional login are used once and never stored. Only one ap
 
 ## What has and has not been verified
 See `docs/VERIFICATION_REPORT.md` for the item-by-item result (PASS / FAIL / NOT TESTED) with evidence and limitations.
-* **Verified (automated, 166 tests incl. slow replay):** indicators, strategy, backtester, every risk gate, exact Decimal volume-step rounding (steps
+* **Verified (automated, 170 tests incl. slow replay):** indicators, strategy, backtester, every risk gate, exact Decimal volume-step rounding (steps
   0.01/0.1/0.25/0.5/1.0, never rounded up), emergency-stop vs order-submission mutual exclusion with a final re-check before `order_send`,
   DONE/PLACED/PARTIAL/rejected handling and reconciliation without blind retries, full-universe scanning (~1500-symbol test), mode confirmation rules,
   and the MT5 bridge against a **fake** `MetaTrader5` module. These use the offline simulator / fakes and are **not** tests of a real Exness terminal.
@@ -71,4 +71,4 @@ python -m pytest -q            # add -m "not slow" to skip the ~25s replay test
 python app.py --simulator      # offline simulator (opens a window, or use --no-window and open the printed URL)
 ```
 Layout: `xtrader/indicators.py` + `strategy.py` (rules) · `backtest.py` · `risk.py` (pure gates) · `engine.py` (scan/execute/manage) ·
-`broker/` (MT5 bridge, simulator) · `server.py` + `ui/index.html` (dashboard) · `installer/`, `xtrader.spec`, `build.ps1` (packaging).
+`broker/` (MT5 bridge, simulator) · `server.py` + `ui/index.html` (dashboard, incl. read-only Chart page) · `installer/`, `xtrader.spec`, `build.ps1` (packaging).

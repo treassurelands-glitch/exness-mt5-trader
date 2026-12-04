@@ -4,13 +4,13 @@ Date: 2026-12-03. Environment: Linux cloud sandbox (no Windows, no MetaTrader 5 
 **Every "tested" statement below is against the offline simulator or a fake `MetaTrader5` module unless it says otherwise. None of it is a real MT5 test.**
 No REAL trading was performed or enabled. Strategy rules, indicator maths, risk defaults (1%), pages, backtester and installer architecture were not changed.
 
-Full suite: `python -m pytest tests` -> **166 passed** (including the slow replay test). No test was deleted or weakened.
+Full suite: `python -m pytest tests` -> **170 passed** (including the slow replay test). No test was deleted or weakened.
 
 | # | Item | Result | Evidence / limitation |
 |---|------|--------|------------------------|
 | A | Source fixes | PASS (code + simulator tests) | See "Fixes" below. |
 | B | Strategy/architecture preserved | PASS | indicators.py, strategy.py, backtest.py, analytics.py, ai.py unchanged; all pre-existing tests kept and passing. |
-| C | Tests passed | PASS | 166/166, incl. slow. |
+| C | Tests passed | PASS | 170/170, incl. slow. |
 | D | Windows exe built | PASS | GitHub Actions run #1 (workflow_dispatch, commit a1dd959) succeeded in 3m52s on windows-latest and ran the non-slow tests before building. |
 | E | Installer generated/downloadable | PASS (artifact listing) | Artifact `ExnessTrader-Setup` (~47 MB, not expired) was produced; user reports downloading it. |
 | F | Installed app starts | PASS (user-reported) | User installed it and connected it to their MT5 terminal. Not independently verified by me. |
@@ -43,4 +43,7 @@ Tell me to revert any of these.
 
 ## Post-install findings
 * User reported text in the app window could not be selected/copied (pywebview default `text_select=False`, not deliberate) - fixed with approval: text selection enabled, 'Copy details' on audit records and 'Copy diagnostic report' on Diagnostics (no secrets). UI only; no strategy/risk change. Checked in a headless browser against the simulator.
-* User reported orders blocked on their real terminal; cause not yet identified - awaiting the diagnostic report (gate names).
+* User reported no trades on their real DEMO terminal. Their exported pages showed 'Range used: -' on all 223 symbols and every trigger that passed engulfing+volume rejected as 'Insufficient history for ATR/ADR'. **Root cause (pre-existing bug, found from the user's real-terminal data):** the live scan dropped today's still-forming D1 candle, so today's ADR was empty all day; the backtester kept it, so backtests were unaffected. Reproduced on the simulator; fixed with the user's approval (forming D1 row kept only as a date key; ADR/previous-day levels are shifted one day, so no look-ahead). Regression tests: `test_live_scan_has_adr_for_the_current_day` (fails without the fix, verified) and `test_todays_forming_daily_bar_does_not_leak_into_todays_adr`.
+* The earlier copy fix made `.pill` text non-selectable, so State/Result/Excluded text copied as blank - corrected.
+* Added (approved) a read-only **Chart** page: closed candles, EMAs/SMA, hourly pivots, setup markers, bid/ask; `/api/chart` is token-protected and never places orders.
+* Still NOT TESTED on the real terminal: that live setups now pass the gates and that a real DEMO order fills. No simulated result is claimed as an MT5 test.

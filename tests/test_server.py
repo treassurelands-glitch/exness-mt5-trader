@@ -101,3 +101,28 @@ def test_emergency_endpoint(client):
     c, e, b = client
     r = c.post("/api/emergency_stop", json={}, headers=H)
     assert r.get_json()["halted"] and "emergency" in e.halts
+
+
+def test_chart_endpoint_is_token_protected_read_only_and_closed_candles_only(client):
+    import math
+    c, e, b = client
+    assert c.get("/api/chart?symbol=SIM_EURUSD").status_code == 401
+    assert c.get("/api/chart", headers=H).status_code == 400                       # symbol required
+    assert c.get("/api/chart?symbol=NOPE", headers=H).status_code == 502          # unknown symbol -> clean error
+    sent = b.sent_count
+    r = c.get("/api/chart?symbol=SIM_EURUSD&bars=120", headers=H)
+    assert r.status_code == 200
+    d = r.get_json()
+    assert len(d["candles"]) == 120 and d["symbol"] == "SIM_EURUSD" and d["digits"] == 5
+    tf_s = 15 * 60
+    assert d["candles"][-1]["t"] + tf_s <= e.server_now(), "the still-forming candle must never be drawn"
+    assert all(cd["h"] >= max(cd["o"], cd["c"]) and cd["l"] <= min(cd["o"], cd["c"]) for cd in d["candles"])
+    assert d["adr"] is not None and not math.isnan(d["adr"]) and d["levels"]["P"] is not None
+    assert all(0 <= m["i"] < 120 and m["kind"].split("_")[0] in ("BUY", "SELL", "ENGULF") for m in d["markers"])
+    assert b.sent_count == sent, "chart must never place orders"
+
+
+def test_chart_disconnected_is_a_clean_error(client):
+    c, e, b = client
+    e.disconnect()
+    assert c.get("/api/chart?symbol=SIM_EURUSD", headers=H).status_code == 502

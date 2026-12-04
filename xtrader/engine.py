@@ -580,7 +580,10 @@ class Engine:
         mm = TF_MINUTES[s.mtf_timeframe]
         h1 = self._closed(self.broker.rates(sp.name, 60, 300), 60)
         mtf = self._closed(self.broker.rates(sp.name, mm, 300), mm)
-        d1 = self._closed(self.broker.rates(sp.name, 1440, s.adr_days + 15), 1440)
+        # Daily bars: the day in progress is KEPT on purpose. It is used only as the row that today's signal candles attach to; every
+        # value read from it (ADR, previous-day high/low) is shifted by one day in build_features, so nothing from today leaks into today's
+        # decision. Dropping it (as for the signal-timeframe candles) left ADR empty for the whole current day and rejected every setup live.
+        d1 = self.broker.rates(sp.name, 1440, s.adr_days + 15)
         if len(prim) < max(s.ema_slow, s.sma_period) + 60 or h1.empty or mtf.empty or len(d1) < 5:
             self._row(sp, state="NO_DATA", spread_pts=spread, summary="Not enough history to analyse")
             return
@@ -847,6 +850,49 @@ class Engine:
             if close_why:
                 r = self.broker.close_position(p.ticket)
                 self.db.audit(p.symbol, s.timeframe, "", p.side, "MANAGE", r.ok, f"Closed: {close_why}" + ("" if r.ok else f" FAILED {r.message}"), {"ticket": p.ticket})
+
+    # ------------------------------------------------------------------ chart (read-only view; uses the same features/decision code as the scanner)
+    def chart_data(self, symbol: str, bars: int = 150) -> dict:
+        s = self.s
+        tf = TF_MINUTES[s.timeframe]
+        mm = TF_MINUTES[s.mtf_timeframe]
+        if self.conn != "CONNECTED":
+            raise BrokerError("Not connected to the terminal")
+        if not self.specs:
+            self.universe()
+        sp = self.specs.get(symbol)
+        if not sp:
+            raise BrokerError(f"Unknown symbol {symbol}")
+        prim = self._closed(self.broker.rates(symbol, tf, max(s.bars_primary, bars + 250)), tf)
+        h1 = self._closed(self.broker.rates(symbol, 60, 300), 60)
+        mtf = self._closed(self.broker.rates(symbol, mm, 300), mm)
+        d1 = self.broker.rates(symbol, 1440, s.adr_days + 15)       # day in progress kept as a key only (see _scan_symbol)
+        if prim.empty or len(prim) < 60:
+            raise BrokerError("Not enough completed candles to draw a chart")
+        f = build_features(prim, h1, mtf, d1, tf, mm, s)
+        n = min(int(bars), len(f))
+        start = len(f) - n
+        num = lambda v: None if pd.isna(v) else float(v)
+        candles, markers = [], []
+        for i in range(start, len(f)):
+            r = f.iloc[i]
+            candles.append({"t": int(self._bar_epoch(r["time"])), "o": float(r["open"]), "h": float(r["high"]), "l": float(r["low"]), "c": float(r["close"]),
+                            "v": float(r["volume"]), "ema_f": num(r["ema_f"]), "ema_s": num(r["ema_s"]), "sma": num(r["sma"])})
+            if bool(r["bull_engulf"]) or bool(r["bear_engulf"]):
+                dcs = evaluate_bar(f, i, s, symbol, sp.digits)
+                side = "BUY" if bool(r["bull_engulf"]) else "SELL"
+                if not bool(r["vol_ok"]):
+                    kind = "ENGULF_NO_VOLUME"
+                else:
+                    kind = f"{dcs.side}_{'ACCEPTED' if dcs.accepted else 'REJECTED'}"
+                markers.append({"i": i - start, "side": side, "kind": kind, "note": dcs.summary})
+        last = f.iloc[-1]
+        levels = {k: num(last[k]) for k in ("P", "R1", "R2", "S1", "S2", "pd_hi", "pd_lo", "day_hi", "day_lo")}
+        tk = self.broker.tick(symbol)
+        return {"symbol": symbol, "timeframe": s.timeframe, "digits": sp.digits, "candles": candles, "markers": markers, "levels": levels,
+                "adr": num(last["adr"]), "range_used_pct": None if pd.isna(last["range_used"]) else round(float(last["range_used"]) * 100),
+                "tick": {"bid": tk.bid, "ask": tk.ask} if tk else None, "trade_mode": sp.trade_mode,
+                "note": "Closed candles only. Markers: engulfing candles (green/red = accepted setup, hollow = engulfing but rejected, grey = volume rule failed)."}
 
     # ------------------------------------------------------------------ views
     def history(self, days=90) -> list[dict]:
