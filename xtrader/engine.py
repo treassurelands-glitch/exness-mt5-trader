@@ -927,7 +927,7 @@ class Engine:
     def snapshot(self) -> dict:
         a = self.account
         return {"mode": self.mode_info(), "connection": self.conn, "broker": self.broker.kind, "account": a.to_dict() if a else None,
-                "halts": self.halts, "risk": self.risk_view, "settings_risk_pct": self.s.risk_pct, "settings_rr": self.s.rr,
+                "halts": self.halts, "risk": self.risk_view, "settings_risk_pct": self.s.risk_pct, "settings_rr": self.s.rr, "settings_max_open": self.s.max_open_positions, "settings_daily_loss": self.s.max_daily_loss_pct, "settings_tf": self.s.timeframe,
                 "scan": {"symbols": len(self.scanner), "accepted": sum(1 for r in self.scanner.values() if r.get("state") in ("ACCEPTED", "TRADED")),
                          "last_cycle_ms": round(self.last_cycle_ms), "last_cycle_at": self.last_cycle_at, "running": self.scan["running"],
                          "duration_s": self.scan["duration_s"], "progress": self.scan["progress"], "total": self.scan["total"],

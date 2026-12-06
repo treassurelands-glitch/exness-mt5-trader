@@ -160,3 +160,15 @@ def test_events_feed_token_protected_and_long_ema_in_chart(client):
     assert c.get("/api/events?limit=abc", headers=H).status_code == 400
     d = c.get("/api/chart?symbol=SIM_EURUSD", headers=H).get_json()
     assert "ema_l" in d["candles"][-1]
+
+
+def test_quick_settings_roundtrip_in_state_and_persist_to_disk(client):
+    import json
+    c, e, b = client
+    r = c.post("/api/settings", json={"risk_pct": 0.5, "rr": 3.0, "max_open_positions": 2, "timeframe": "M30"}, headers=H)
+    assert r.status_code == 200
+    st = c.get("/api/state", headers=H).get_json()
+    assert (st["settings_risk_pct"], st["settings_rr"], st["settings_max_open"], st["settings_tf"]) == (0.5, 3.0, 2, "M30")
+    assert json.loads(e.store.path.read_text("utf-8"))["risk_pct"] == 0.5          # remembered for the next launch
+    assert c.post("/api/settings", json={"risk_pct": 99}, headers=H).status_code == 422   # safety limits still enforced
+    assert c.get("/api/state", headers=H).get_json()["settings_risk_pct"] == 0.5
