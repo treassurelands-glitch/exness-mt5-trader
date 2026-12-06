@@ -112,6 +112,14 @@ def create_app(engine: Engine, token: str, port: int) -> Flask:
             return err("symbol is required")
         return jsonify(engine.chart_data(symbol, max(30, min(int(request.args.get("bars", 150)), 400))))
 
+    @app.get("/api/events")
+    def events_feed():
+        try:
+            lim = max(1, min(int(request.args.get("limit", 100)), 500))
+        except ValueError:
+            return err("limit must be a number")
+        return jsonify(events=engine.db.events(lim))
+
     @app.get("/api/chart/live")
     def chart_live():
         symbol = request.args.get("symbol", "").strip()

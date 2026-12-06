@@ -878,7 +878,7 @@ class Engine:
         for i in range(start, len(f)):
             r = f.iloc[i]
             candles.append({"t": int(self._bar_epoch(r["time"])), "o": float(r["open"]), "h": float(r["high"]), "l": float(r["low"]), "c": float(r["close"]),
-                            "v": float(r["volume"]), "ema_f": num(r["ema_f"]), "ema_s": num(r["ema_s"]), "sma": num(r["sma"])})
+                            "v": float(r["volume"]), "ema_f": num(r["ema_f"]), "ema_s": num(r["ema_s"]), "ema_l": num(r["ema_l"]), "sma": num(r["sma"])})
             if bool(r["bull_engulf"]) or bool(r["bear_engulf"]):
                 dcs = evaluate_bar(f, i, s, symbol, sp.digits)
                 side = "BUY" if bool(r["bull_engulf"]) else "SELL"
@@ -927,7 +927,7 @@ class Engine:
     def snapshot(self) -> dict:
         a = self.account
         return {"mode": self.mode_info(), "connection": self.conn, "broker": self.broker.kind, "account": a.to_dict() if a else None,
-                "halts": self.halts, "risk": self.risk_view, "settings_risk_pct": self.s.risk_pct,
+                "halts": self.halts, "risk": self.risk_view, "settings_risk_pct": self.s.risk_pct, "settings_rr": self.s.rr,
                 "scan": {"symbols": len(self.scanner), "accepted": sum(1 for r in self.scanner.values() if r.get("state") in ("ACCEPTED", "TRADED")),
                          "last_cycle_ms": round(self.last_cycle_ms), "last_cycle_at": self.last_cycle_at, "running": self.scan["running"],
                          "duration_s": self.scan["duration_s"], "progress": self.scan["progress"], "total": self.scan["total"],

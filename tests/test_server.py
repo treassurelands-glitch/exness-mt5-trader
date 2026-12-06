@@ -150,3 +150,13 @@ def test_six_pairs_setting_roundtrip_via_api(client):
     r = c.post("/api/settings", headers=H, json={"include_symbols": "XAUUSD,EURUSD,USDJPY,GBPUSD,AUDUSD,USDCAD", "include_categories": "", "max_symbols": 0})
     assert r.status_code == 200 and e.s.include_symbols.startswith("XAUUSD")
     assert c.post("/api/settings", headers=H, json={"include_symbols": ""}).status_code == 200 and e.s.include_symbols == ""
+
+
+def test_events_feed_token_protected_and_long_ema_in_chart(client):
+    c, e, b = client
+    assert c.get("/api/events").status_code == 401
+    r = c.get("/api/events?limit=5", headers=H)
+    assert r.status_code == 200 and isinstance(r.get_json()["events"], list) and len(r.get_json()["events"]) <= 5
+    assert c.get("/api/events?limit=abc", headers=H).status_code == 400
+    d = c.get("/api/chart?symbol=SIM_EURUSD", headers=H).get_json()
+    assert "ema_l" in d["candles"][-1]

@@ -44,6 +44,10 @@ dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);bo
 pre{white-space:pre-wrap;word-break:break-word;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;max-height:50vh;overflow:auto}
 .chk-line{display:flex;gap:8px;align-items:flex-start;margin:6px 0}svg.chart{width:100%;height:170px;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
 h2{margin:0 0 12px;font-size:18px}.split{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+.dgrid{display:grid;gap:12px;grid-template-columns:2fr 1fr;grid-template-areas:"chart quick" "pos pos" "log log"}.dchart{grid-area:chart}#dQuick{grid-area:quick}.dpos{grid-area:pos}.dlog{grid-area:log}.logbox{max-height:200px;overflow:auto;font:12px/1.5 Consolas,monospace;margin-top:6px}
+.brand{display:flex;gap:8px;align-items:center;padding:6px 8px 12px;border-bottom:1px solid var(--line);margin-bottom:6px}.brand b{display:block;font-size:13px}.brand span{font-size:10.5px;color:var(--mute)}
+#foot{position:sticky;bottom:0;display:flex;gap:16px;flex-wrap:wrap;padding:6px 16px;background:var(--panel);border-top:1px solid var(--line);font-size:12px;color:var(--mute);z-index:10}
+@media (max-width:860px){.dgrid{grid-template-columns:1fr;grid-template-areas:"chart" "quick" "pos" "log"}}
 @media (max-width:860px){.shell{grid-template-columns:1fr}nav{flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid var(--line)}nav button{white-space:nowrap}.split{grid-template-columns:1fr}main{padding:12px 16px}}
 body,.card,table,td,th,p,div{-webkit-user-select:text;user-select:text}
 .btn,button{-webkit-user-select:none;user-select:none}
@@ -56,6 +60,7 @@ body,.card,table,td,th,p,div{-webkit-user-select:text;user-select:text}
 <main id="main"></main>
 </div>
 
+<div id="foot"></div>
 <dialog id="dlg"><div id="dlgBody"></div></dialog>
 
 <script>
@@ -80,7 +85,8 @@ function copyText(txt,btn){const done=ok=>{if(btn){const o=btn.dataset.o||btn.te
   try{navigator.clipboard.writeText(txt).then(()=>done(true),fb)}catch(e){fb()}}
 const hasSelection=()=>{try{return String(window.getSelection()).length>0}catch(e){return false}};
 const PAGES=[["dashboard","Dashboard"],["scanner","Market scanner"],["positions","Positions & orders"],["history","Trade history"],["chart","Chart"],["audit","Decision audit"],["strategy","Strategy"],["backtest","Backtesting"],["analytics","Analytics"],["diagnostics","Diagnostics"],["settings","Settings"]];
-$("#nav").innerHTML=PAGES.map(([k,n])=>`<button data-p="${k}">${n}</button>`).join("");
+const BRAND=`<div class="brand"><svg width="30" height="30" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#1769c2"/><path d="M7 22l6-7 4 4 8-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b>MT5 Trader</b><span>Smart &bull; Automatic &bull; Disciplined</span></div></div>`;
+$("#nav").innerHTML=BRAND+PAGES.map(([k,n])=>`<button data-p="${k}">${n}</button>`).join("");
 $("#nav").onclick=e=>{const b=e.target.closest("button");if(b){page=b.dataset.p;render()}};
 
 function banner(){
@@ -89,12 +95,14 @@ function banner(){
   $("#banner").className=cls; $("#bMode").textContent=m.label;
   $("#bSub").textContent=a?`${a.mode} account ${a.login} · ${a.server} · ${S.broker} bridge`:"No account connected";
   $("#bConn").textContent=S.connection;
+  const sc=S.scan||{};$("#foot").innerHTML=`<span>${a?(a.mode==="SIM"?"&#9679; Simulator (not MT5)":"&#9679; Connected to MT5"):"&#9675; Not connected"}</span><span>${a?esc(a.server)+" · "+esc(String(a.login)):""}</span><span>Balance ${a?fmt(a.balance)+" "+esc(a.currency):"—"}</span><span>Equity ${a?fmt(a.equity):"—"}</span><span>Symbols ${sc.symbols??"—"}</span><span>Last scan ${sc.duration_s??"—"} s</span><span>${new Date().toLocaleTimeString()}</span>`;
 }
 $("#emerg").onclick=guard(async()=>{ if(!confirm("EMERGENCY STOP\n\nThis halts all trading and closes this app's open positions at market. Continue?"))return;
   const r=await api("/api/emergency_stop",{body:{}}); toast(`Emergency stop done. Closed ${r.closed.length}, failed ${r.failed.length}`,r.failed.length>0); poll()});
 
 async function poll(){ try{S=await api("/api/state");banner(); if(page==="dashboard")drawDashboard(); }catch(e){$("#bMode").textContent="BRIDGE UNREACHABLE";$("#banner").className="OFF"} }
 setInterval(poll,2000);
+window.onresize=()=>{if(page==="dashboard"&&dashData)drawChart("#dC",dashData);if(page==="chart"&&chartData)drawChart()};
 
 function render(){
   document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.p===page));
@@ -102,11 +110,39 @@ function render(){
 }
 
 /* ---------------- Dashboard ---------------- */
-function pDashboard(){ $("#main").innerHTML=`<h2>Dashboard</h2><div id="dash"></div>`; drawDashboard(); }
+function pDashboard(){ $("#main").innerHTML=`<div id="dTop"></div>
+ <div class="dgrid mt">
+  <div class="card dchart"><div class="row"><h3 style="margin:0">Live chart</h3><select id="dSym" style="max-width:190px"></select><span class="help" id="dI"></span></div>
+   <canvas id="dC" style="width:100%;height:380px;display:block;margin-top:8px"></canvas><div class="help mt" id="dLg"></div></div>
+  <div class="card" id="dQuick"></div>
+  <div class="card dpos" id="dPos"></div>
+  <div class="card dlog" id="dLog"></div>
+ </div><p class="note mt">Trading carries risk of loss. Nothing in this software is a promise or prediction of profit; every figure shown comes from your terminal or from a clearly labelled simulation.</p>`;
+  dashStart(); drawDashboard(); }
+let dashTimer=null,dashLive=null,dashData=null,dashBusy=false,dashLoadedAt=0,dashSym="";
+async function dashLoadChart(){ if(dashBusy||!dashSym)return; dashBusy=true;
+  try{dashData=await api("/api/chart?symbol="+encodeURIComponent(dashSym)+"&bars=120");dashLoadedAt=Date.now();drawChart("#dC",dashData)}catch(e){const i=$("#dI");if(i)i.textContent="Chart unavailable: "+e.message}finally{dashBusy=false} }
+async function dashLiveTick(){ if(page!=="dashboard"){clearInterval(dashLive);return} if(dashBusy||!dashData||dashSym!==dashData.symbol)return; dashBusy=true;
+  try{const l=await api("/api/chart/live?symbol="+encodeURIComponent(dashSym));const lastT=dashData.candles.length?dashData.candles[dashData.candles.length-1].t:null;
+    dashData.forming=l.forming;dashData.tick=l.tick;
+    if(l.last_closed_t!=null&&lastT!=null&&l.last_closed_t>lastT||Date.now()-dashLoadedAt>30000){dashBusy=false;await dashLoadChart();return}
+    drawChart("#dC",dashData)}catch(e){}finally{dashBusy=false} }
+async function dashStart(){
+  try{const sc=await api("/api/scanner");const rows=sc.rows;const sel=$("#dSym");if(!sel)return;sel.innerHTML=rows.map(r=>`<option>${esc(r.symbol)}</option>`).join("");
+    if(!dashSym||!rows.some(r=>r.symbol===dashSym)){const pick=rows.find(r=>["ACCEPTED","TRADED"].includes(r.state))||rows[0];dashSym=pick?pick.symbol:""}
+    sel.value=dashSym;sel.onchange=()=>{dashSym=sel.value;dashData=null;dashLoadChart()}}catch(e){}
+  if(!dashSym){const i=$("#dI");if(i)i.textContent="No symbols yet. Connect to MT5 and run a scan.";}
+  await dashLoadChart(); clearInterval(dashLive); dashLive=setInterval(dashLiveTick,1000);
+}
+async function dashLog(){ const el=$("#dLog"); if(!el)return;
+  try{const r=await api("/api/events?limit=60");const rows=r.events;
+    const txt=rows.map(e=>`${new Date(e.ts*1000).toLocaleTimeString()}  ${e.level}  ${e.msg}`).join("\n");
+    el.innerHTML=`<div class="row"><h3 style="margin:0">Activity log</h3><span class="sp" style="flex:1"></span><button class="btn sm" id="lgCopy">Copy log</button></div><div class="logbox">${rows.length?rows.map(e=>`<div><span class="mute">${new Date(e.ts*1000).toLocaleTimeString()}</span> <span class="${e.level==="ERROR"?"bad":e.level==="WARN"||e.level==="WARNING"?"warn":"ok"}">${esc(e.level)}</span> ${esc(e.msg)}</div>`).join(""):'<span class="mute">No events yet.</span>'}</div><p class="help">The log is part of the audit trail and cannot be cleared from here.</p>`;
+    $("#lgCopy").onclick=()=>copyText(txt,$("#lgCopy"))}catch(e){} }
+let dashLogAt=0;
 function drawDashboard(){
-  const el=$("#dash"); if(!el||!S)return; const a=S.account,r=S.risk||{},h=S.halts||{};
+  const el=$("#dTop"); if(!el||!S)return; const a=S.account,r=S.risk||{},h=S.halts||{}; const m=S.mode.mode;
   const halts=Object.entries(h).map(([k,v])=>`<div class="alert"><b>${esc(k.replace("_"," ").toUpperCase())}</b> — ${esc(v)} ${["order_unconfirmed","drawdown"].includes(k)?`<button class="btn sm" data-clear="${k}">Clear after review</button>`:""} ${k==="emergency"?`<button class="btn sm" id="resetEm">Reset emergency stop…</button>`:""}</div>`).join("");
-  const m=S.mode.mode;
   el.innerHTML=`${halts}
   <div class="grid">
    <div class="card"><h3>Balance</h3><div class="big">${a?fmt(a.balance):"—"} <span class="mute" style="font-size:13px">${a?esc(a.currency):""}</span></div></div>
@@ -117,28 +153,23 @@ function drawDashboard(){
    <div class="card"><h3>Margin level</h3><div class="big">${a&&a.margin_level?fmt(a.margin_level,0)+"%":"—"}</div></div>
    <div class="card"><h3>Trades today</h3><div class="big">${r.trades_today??"—"}</div></div>
    <div class="card"><h3>Scanner</h3><div class="big">${S.scan.symbols}</div><div class="help ${S.scan.complete===false?"warn":""}">${esc(S.scan.coverage||"")}<br>${S.scan.accepted} accepted · ${S.scan.running?"scanning "+S.scan.progress+"/"+S.scan.total:"last scan "+(S.scan.duration_s??"—")+" s"}</div></div>
-  </div>
-  <div class="split mt">
-   <div class="card"><h3>Execution mode (manual switch only)</h3>
-     <div class="row"><button class="btn ${m==="OFF"?"primary":""}" data-mode="OFF">Analysis only</button>
-     <button class="btn ${m==="DEMO"?"primary":""}" data-mode="DEMO">Enable DEMO execution</button>
-     <button class="btn danger" data-mode="REAL">Enable REAL execution…</button></div>
-     <p class="help">The app starts in Analysis only every time and never changes mode or account on its own. Any account change or mismatch drops it back to Analysis only.</p></div>
-   <div class="card"><h3>Terminal connection</h3>
-     <div class="row"><button class="btn primary" id="cAuto">Attach to running MT5 terminal</button><button class="btn" id="cOff">Disconnect</button></div>
-     <details class="mt"><summary class="mute">Log in with account details (optional)</summary>
-      <label>Login</label><input id="cLogin" inputmode="numeric"><label>Server</label><input id="cServer" placeholder="Exness-MT5Real…"><label>Password (used once, never stored)</label><input id="cPw" type="password" autocomplete="off">
-      <div class="mt"><button class="btn" id="cLog">Connect with these details</button></div></details>
-     ${S.last_error?`<p class="help warn">Last error: ${esc(S.last_error)}</p>`:""}</div>
-  </div>
-  <div class="card mt"><h3>Open positions</h3>${posTable(S.positions)}</div>
-  <p class="note mt">Trading carries risk of loss. Nothing in this software is a promise or prediction of profit; every figure shown comes from your terminal or from a clearly labelled simulation.</p>`;
+  </div>`;
+  const q=$("#dQuick"); if(q&&!q.contains(document.activeElement)){ q.innerHTML=`<h3>Controls</h3>
+     <label>Execution mode (manual switch only)</label>
+     <div class="row"><button class="btn ${m==="OFF"?"primary":""}" data-mode="OFF">Analysis only</button><button class="btn ${m==="DEMO"?"primary":""}" data-mode="DEMO">Demo trading</button><button class="btn danger" data-mode="REAL">Live trading…</button></div>
+     <p class="help">Starts in Analysis only every time. Live trading needs a typed confirmation and never switches on by itself.</p>
+     <label>Risk per trade</label><div class="big" style="font-size:16px">${S.settings_risk_pct}%</div>
+     <label>Take profit / stop loss</label><div class="help">TP = ${S.settings_rr??"—"}R · SL = structure + ATR buffer (edit in Settings → Strategy; changing them needs your own decision)</div>
+     <div class="row mt"><button class="btn primary" id="cAuto">Attach to MT5</button><button class="btn" id="cOff">Disconnect</button></div>
+     ${S.last_error?`<p class="help warn">Last error: ${esc(S.last_error)}</p>`:""}`;
+    q.querySelectorAll("[data-mode]").forEach(b=>b.onclick=guard(()=>setMode(b.dataset.mode)));
+    $("#cAuto").onclick=guard(async()=>{const r=await api("/api/connect",{body:{}});toast("Connected to "+r.account.mode+" account "+r.account.login);poll()});
+    $("#cOff").onclick=guard(async()=>{await api("/api/disconnect",{body:{}});poll()});
+  }
+  const pe=$("#dPos"); if(pe)pe.innerHTML=`<h3>Open positions</h3>${posTable(S.positions)}`;
   el.querySelectorAll("[data-clear]").forEach(b=>b.onclick=guard(async()=>{await api(`/api/halts/${b.dataset.clear}/clear`,{body:{}});poll()}));
   const re=$("#resetEm"); if(re)re.onclick=guard(async()=>{const t=prompt("Type RESET to clear the emergency stop. Trading will stay OFF until you re-enable it.");if(t===null)return;await api("/api/emergency_reset",{body:{confirm:t}});poll()});
-  el.querySelectorAll("[data-mode]").forEach(b=>b.onclick=guard(()=>setMode(b.dataset.mode)));
-  $("#cAuto").onclick=guard(async()=>{const r=await api("/api/connect",{body:{}});toast("Connected to "+r.account.mode+" account "+r.account.login);poll()});
-  $("#cOff").onclick=guard(async()=>{await api("/api/disconnect",{body:{}});poll()});
-  $("#cLog").onclick=guard(async()=>{const r=await api("/api/connect",{body:{login:$("#cLogin").value,server:$("#cServer").value,password:$("#cPw").value}});$("#cPw").value="";toast("Connected to "+r.account.mode+" account "+r.account.login);poll()});
+  if(Date.now()-dashLogAt>4000){dashLogAt=Date.now();dashLog()}
 }
 function posTable(ps){ if(!ps||!ps.length)return `<div class="mute">No open positions.</div>`;
   return `<div class="tw"><table><thead><tr><th>Ticket</th><th>Symbol</th><th>Side</th><th>Vol</th><th>Open</th><th>SL</th><th>TP</th><th>Price</th><th>P/L</th></tr></thead><tbody>${ps.map(p=>`<tr><td>${p.ticket}</td><td>${esc(p.symbol)}</td><td>${p.side}</td><td>${p.volume}</td><td>${p.price_open}</td><td>${p.sl||"—"}</td><td>${p.tp||"—"}</td><td>${p.price_current}</td><td class="${p.profit<0?"bad":"ok"}">${fmt(p.profit)}</td></tr>`).join("")}</tbody></table></div>`}
@@ -235,9 +266,9 @@ const pChart=guard(async()=>{
       if(l.last_closed_t!=null&&lastT!=null&&l.last_closed_t>lastT||Date.now()-chartLoadedAt>30000){chartBusy=false;await go();return}
       drawChart()}catch(e){}finally{chartBusy=false}};
   $("#chR").onclick=go;$("#chS").onchange=go;$("#chB").onchange=go;
-  window.onresize=()=>{if(page==="chart"&&chartData)drawChart()};
+  
   await go();clearInterval(chartTimer);clearInterval(liveTimer);liveTimer=setInterval(live,1000)});
-function drawChart(){const d=chartData,cv=$("#chC");if(!d||!cv)return;
+function drawChart(sel,data){const d=data||chartData,cv=$(sel||"#chC");if(!d||!cv)return;const dash=sel==="#dC";
   const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext("2d");g.scale(dpr,dpr);
   const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();const C={line:css("--line"),mute:css("--mute"),ok:css("--ok"),bad:css("--bad"),warn:css("--warn"),acc:css("--accent"),text:css("--text")};
   const closedN=d.candles.length,cs=d.forming?d.candles.concat([{...d.forming,forming:true}]):d.candles,n=cs.length,L=8,R=64,T=8,volH=Math.round(H*.14),B=volH+22,pw=W-L-R,ph=H-T-B;
@@ -251,7 +282,7 @@ function drawChart(){const d=chartData,cv=$("#chC");if(!d||!cv)return;
     const t0=y(Math.max(c.o,c.c)),h0=Math.max(1,Math.abs(y(c.o)-y(c.c)));if(c.forming){g.globalAlpha=.55;g.fillRect(x(i)-bw/2,t0,bw,h0);g.globalAlpha=1;g.strokeRect(x(i)-bw/2,t0,bw,h0)}else g.fillRect(x(i)-bw/2,t0,bw,h0);
     g.globalAlpha=.35;const vh=c.v/vmax*volH;g.fillRect(x(i)-bw/2,H-18-vh,bw,vh);g.globalAlpha=1});
   const line=(key,col)=>{g.strokeStyle=col;g.lineWidth=1.4;g.beginPath();let on=false;cs.forEach((c,i)=>{if(c[key]==null){on=false;return}on?g.lineTo(x(i),y(c[key])):g.moveTo(x(i),y(c[key]));on=true});g.stroke();g.lineWidth=1};
-  line("ema_f",C.acc);line("ema_s",C.warn);line("sma",C.mute);
+  line("ema_f",C.acc);line("ema_s",C.warn);line("sma",C.mute);if(cs.some(c=>c.ema_l!=null))line("ema_l","#b57bee");
   (d.markers||[]).forEach(m=>{const c=cs[m.i];if(!c)return;const buy=m.side==="BUY",xx=x(m.i),yy=buy?y(c.l)+12:y(c.h)-12,s=6;
     g.beginPath();if(buy){g.moveTo(xx,yy-s);g.lineTo(xx-s,yy+s*.6);g.lineTo(xx+s,yy+s*.6)}else{g.moveTo(xx,yy+s);g.lineTo(xx-s,yy-s*.6);g.lineTo(xx+s,yy-s*.6)}g.closePath();
     const col=buy?C.ok:C.bad;if(m.kind.endsWith("ACCEPTED")){g.fillStyle=col;g.fill()}else if(m.kind.endsWith("REJECTED")){g.strokeStyle=col;g.lineWidth=1.6;g.stroke();g.lineWidth=1}else{g.fillStyle=C.mute;g.globalAlpha=.6;g.fill();g.globalAlpha=1}});
@@ -259,6 +290,7 @@ function drawChart(){const d=chartData,cv=$("#chC");if(!d||!cv)return;
     if(k==="bid"){const lab=v.toFixed(d.digits),w=g.measureText(lab).width+8,yy=y(v);g.fillStyle=C.acc;g.fillRect(L+pw,yy-8,w,16);g.fillStyle="#04121f";g.textBaseline="middle";g.fillText(lab,L+pw+4,yy)}})}
   g.textBaseline="alphabetic";const t0=new Date(cs[0].t*1000),t1=new Date(cs[n-1].t*1000);g.fillStyle=C.mute;g.textBaseline="alphabetic";g.fillText(t0.toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}),L,H-4);const e=t1.toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});g.fillText(e,L+pw-g.measureText(e).width,H-4);
   const acc=(d.markers||[]).filter(m=>m.kind.endsWith("ACCEPTED")).length,rej=(d.markers||[]).filter(m=>m.kind.endsWith("REJECTED")).length,nov=(d.markers||[]).filter(m=>m.kind==="ENGULF_NO_VOLUME").length;
+  if(dash){const di=$("#dI");if(di)di.textContent=`${d.timeframe} · bid ${d.tick?d.tick.bid:"—"} / ask ${d.tick?d.tick.ask:"—"} · ${d.trade_mode} · live ~1 s`;const dl=$("#dLg");if(dl)dl.innerHTML=`<span style="color:${C.acc}">&#9632;</span> EMA fast <span style="color:${C.warn}">&#9632;</span> EMA slow <span style="color:${C.mute}">&#9632;</span> SMA <span style="color:#b57bee">&#9632;</span> EMA long · dashed = hourly pivots · ${acc} accepted / ${rej} rejected setups in view · ADR ${d.adr==null?"n/a":d.adr.toFixed(d.digits)}`;cv.onmousemove=null;return}
   $("#chI").textContent=`${d.symbol} · ${d.timeframe} · ${closedN} closed candles${d.forming?" + 1 forming":""} · bid ${d.tick?d.tick.bid:"—"} / ask ${d.tick?d.tick.ask:"—"} · ${d.trade_mode} · live ~1 s`;
   $("#chLg").innerHTML=`<span style="color:${C.acc}">&#9632;</span> EMA fast &nbsp;<span style="color:${C.warn}">&#9632;</span> EMA slow &nbsp;<span style="color:${C.mute}">&#9632;</span> SMA &nbsp;&nbsp;Dashed: hourly pivot P/R1/R2/S1/S2 &nbsp;&nbsp;The faded outlined candle on the right is the candle still forming: it is shown live like MT5, but signals are only evaluated after it closes. Triangles: filled = accepted setup, outline = engulfing but rejected by a check, grey = engulfing but volume rule failed. ${esc(d.note)}`;
   const last=(d.markers||[]).filter(m=>m.i===closedN-1)[0];
