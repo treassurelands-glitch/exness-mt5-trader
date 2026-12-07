@@ -56,6 +56,9 @@ class Settings:
     order_magic: int = F(52603, "Execution", "Order magic number", "Identifies this app's orders.", min=1, max=2147483647)
     flatten_on_emergency: bool = F(True, "Execution", "Emergency stop closes this app's positions")
     # ---- Entries / exits -----------------------------------------------------------------
+    exit_mode: str = F("structure", "Exits", "Stop-loss / take-profit mode", "structure: stop beyond the pattern, take-profit as an R multiple. fixed_pips: your own pip distances (stop-distance ATR/ADR safety checks still apply).", choices=["structure", "fixed_pips"])
+    sl_pips: float = F(25.0, "Exits", "Fixed stop loss (pips)", "Used only in fixed_pips mode. 1 pip = 0.0001 (0.01 on 3-digit JPY pairs; the smallest price step on 2-digit instruments).", min=0.5, max=100000, step=0.5)
+    tp_pips: float = F(25.0, "Exits", "Fixed take profit (pips)", "Used only in fixed_pips mode.", min=0.5, max=100000, step=0.5)
     rr: float = F(2.0, "Exits", "Take-profit (R multiple)", min=0.5, max=10, step=0.1)
     atr_period: int = F(14, "Exits", "ATR period", min=2, max=100)
     sl_buffer_atr: float = F(0.1, "Exits", "Stop buffer beyond pattern (x ATR)", min=0, max=2, step=0.05)

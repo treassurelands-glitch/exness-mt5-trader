@@ -36,7 +36,7 @@ from .db import DB
 from .indicators import build_features
 from .risk import Gate
 from .secrets_store import Secrets
-from .strategy import Decision, evaluate_bar, plan_tp, trend_exit
+from .strategy import Decision, evaluate_bar, plan_exit, plan_tp, trend_exit
 
 REAL_PHRASE = "ENABLE REAL TRADING"
 EMERGENCY_WAIT_S = 20.0          # max time emergency_stop waits for an order already inside the critical section
@@ -668,7 +668,8 @@ class Engine:
         problems = risk.spec_problems(sp)
         if not chk(Gate("spec_valid", not problems, "; ".join(problems) or "tick size/value, volume limits and step are usable")): return fail(gates[-1])
         # ---- sizing, broker validation, margin
-        sl, tp, gstops = risk.validate_stops(sp, d.side, tk, d.sl, plan_tp(d.side, entry, d.sl, s.rr))
+        sl0, tp0 = plan_exit(s, d.side, entry, d.sl, sp.digits)
+        sl, tp, gstops = risk.validate_stops(sp, d.side, tk, sl0, tp0)
         if not chk(gstops): return fail(gates[-1])
         vol, gs = risk.size_position(s, capital, sp, entry, sl)
         if not chk(gs): return fail(gs)
@@ -927,7 +928,7 @@ class Engine:
     def snapshot(self) -> dict:
         a = self.account
         return {"mode": self.mode_info(), "connection": self.conn, "broker": self.broker.kind, "account": a.to_dict() if a else None,
-                "halts": self.halts, "risk": self.risk_view, "settings_risk_pct": self.s.risk_pct, "settings_rr": self.s.rr, "settings_max_open": self.s.max_open_positions, "settings_daily_loss": self.s.max_daily_loss_pct, "settings_tf": self.s.timeframe,
+                "halts": self.halts, "risk": self.risk_view, "settings_risk_pct": self.s.risk_pct, "settings_rr": self.s.rr, "settings_exit_mode": self.s.exit_mode, "settings_sl_pips": self.s.sl_pips, "settings_tp_pips": self.s.tp_pips, "settings_max_open": self.s.max_open_positions, "settings_daily_loss": self.s.max_daily_loss_pct, "settings_tf": self.s.timeframe,
                 "scan": {"symbols": len(self.scanner), "accepted": sum(1 for r in self.scanner.values() if r.get("state") in ("ACCEPTED", "TRADED")),
                          "last_cycle_ms": round(self.last_cycle_ms), "last_cycle_at": self.last_cycle_at, "running": self.scan["running"],
                          "duration_s": self.scan["duration_s"], "progress": self.scan["progress"], "total": self.scan["total"],

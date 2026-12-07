@@ -62,8 +62,27 @@ def plan_tp(side: str, entry: float, sl: float, rr: float) -> float:
     return entry + rr * risk if side == "BUY" else entry - rr * risk
 
 
+def pip_size(digits: int) -> float:
+    """1 pip: 10 points on 3/5-digit symbols, otherwise the smallest price step."""
+    return 10.0 ** -digits * (10 if digits in (3, 5) else 1)
+
+
+def fixed_exit_prices(s: Settings, side: str, entry: float, digits: int) -> tuple[float, float]:
+    pip = pip_size(digits)
+    sl_d, tp_d = s.sl_pips * pip, s.tp_pips * pip
+    return (entry - sl_d, entry + tp_d) if side == "BUY" else (entry + sl_d, entry - tp_d)
+
+
+def plan_exit(s: Settings, side: str, entry: float, structure_sl: float, digits: int) -> tuple[float, float]:
+    """(stop, take-profit) for an order at `entry` under the user's chosen exit mode."""
+    if s.exit_mode == "fixed_pips":
+        return fixed_exit_prices(s, side, entry, digits)
+    return structure_sl, plan_tp(side, entry, structure_sl, s.rr)
+
+
 def exit_rules_text(s: Settings) -> str:
-    parts = ["Server-side stop loss and take-profit (" + f"{s.rr:g}R" + ") are attached to every order."]
+    tpt = f"fixed {s.sl_pips:g}-pip stop and {s.tp_pips:g}-pip take-profit" if s.exit_mode == "fixed_pips" else f"stop beyond the pattern and {s.rr:g}R take-profit"
+    parts = [f"Server-side stop loss and take-profit ({tpt}) are attached to every order."]
     if s.be_enabled:
         parts.append(f"Break-even at +{s.be_trigger_r:g}R.")
     if s.trail_enabled:
@@ -135,10 +154,13 @@ def evaluate_bar(f: pd.DataFrame, i: int, s: Settings, symbol: str, digits: int 
     else:
         sl = max(float(r["high"]), float(prev["high"])) + s.sl_buffer_atr * a
         risk = sl - c
-    risk = max(risk, s.min_sl_atr * a)
+    if s.exit_mode == "fixed_pips":
+        risk = s.sl_pips * pip_size(digits)               # the user's own distance: not clamped, only checked below
+    else:
+        risk = max(risk, s.min_sl_atr * a)
     sl = c - risk if buy else c + risk
     d.sl, d.risk_dist_ref = sl, risk
-    geo_ok = risk <= s.max_sl_atr * a and risk <= s.max_sl_adr_frac * float(r["adr"])
+    geo_ok = risk <= s.max_sl_atr * a and risk <= s.max_sl_adr_frac * float(r["adr"]) and (s.exit_mode != "fixed_pips" or risk >= s.min_sl_atr * a)
     d.checks.append(Check("stop", "Stop distance", bool(geo_ok), True,
                           f"Stop {_f(sl, nd)} = {_f(risk / a, 2)} ATR, {_f(risk / r['adr'], 2)} of ADR (limits {s.max_sl_atr:g} ATR / {s.max_sl_adr_frac:g} ADR)"))
 

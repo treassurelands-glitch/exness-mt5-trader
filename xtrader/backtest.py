@@ -15,7 +15,7 @@ import pandas as pd
 
 from .config import Settings, TF_MINUTES
 from .indicators import build_features, resample
-from .strategy import evaluate_bar, plan_tp, trend_exit
+from .strategy import evaluate_bar, plan_exit, plan_tp, trend_exit
 
 ASSUMPTIONS = [
     "Hypothetical historical simulation; past results do not predict future results.",
@@ -58,11 +58,12 @@ def run_backtest(prim: pd.DataFrame, s: Settings, symbol: str = "", spread_price
         if pending is not None and pos is None:
             side, sl0 = pending["side"], pending["sl"]
             entry = O[i] + (spread_price if side == "BUY" else 0.0)
+            sl0, tp0 = plan_exit(s, side, entry, sl0, digits)
             risk = abs(entry - sl0)
             valid = ((side == "BUY" and O[i] > sl0) or (side == "SELL" and O[i] + spread_price < sl0)) \
                 and risk > 0 and abs(entry - pending["ref"]) <= s.max_entry_drift_r * pending["risk_ref"]
             if valid:
-                pos = dict(side=side, entry=entry, sl=sl0, sl0=sl0, tp=plan_tp(side, entry, sl0, s.rr), risk=risk,
+                pos = dict(side=side, entry=entry, sl=sl0, sl0=sl0, tp=tp0, risk=risk,
                            i0=i, t0=T[i], pending_exit=False)
             pending = None
         if pos is not None:

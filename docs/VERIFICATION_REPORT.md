@@ -56,3 +56,8 @@ Tell me to revert any of these.
 - Single-screen dashboard: account cards, live chart (EMA fast/slow/long, SMA, hourly pivots, markers, forming candle, bid/ask, 1 s refresh), controls, open positions, activity log (`/api/events`), footer status bar.
 - Verified only against the SIMULATOR in a headless browser (layout, no console errors, no overflow at 1400 px and 390 px). Not verified on a real MT5 terminal.
 - Deliberately NOT copied from the mock-up: Exness branding and the "Profitable" tagline (no profit claims); fixed 25-pip SL/TP (strategy change, needs approval); news filter (no data source); "Clear Log" (audit trail is not erasable, "Copy log" instead); Live Trading still requires the typed confirmation.
+
+## Optional fixed-pip stop-loss / take-profit mode (user-approved)
+- Setting `exit_mode` = `structure` (default, unchanged) or `fixed_pips` with `sl_pips` / `tp_pips`, chosen by the user; never changes on its own.
+- Safety unchanged: risk-based position sizing, broker stop validation, spread/drift/invalidation gates and the stop-distance ATR/ADR limits all still apply. A fixed stop outside those limits is REJECTED and explained, never silently clamped.
+- Verified with unit tests, a backtest run and a simulator browser check only; not tested on a real MT5 terminal.
