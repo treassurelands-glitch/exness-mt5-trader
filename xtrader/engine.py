@@ -928,7 +928,7 @@ class Engine:
     def snapshot(self) -> dict:
         a = self.account
         return {"mode": self.mode_info(), "connection": self.conn, "broker": self.broker.kind, "account": a.to_dict() if a else None,
-                "halts": self.halts, "risk": self.risk_view, "settings_risk_pct": self.s.risk_pct, "settings_rr": self.s.rr, "settings_entry_level": ("maximum" if (not self.s.req_ema and not self.s.req_mtf and self.s.min_confluence == 0) else "standard"), "settings_exit_mode": self.s.exit_mode, "settings_sl_pips": self.s.sl_pips, "settings_tp_pips": self.s.tp_pips, "settings_max_open": self.s.max_open_positions, "settings_daily_loss": self.s.max_daily_loss_pct, "settings_tf": self.s.timeframe,
+                "halts": self.halts, "risk": self.risk_view, "settings_risk_pct": self.s.risk_pct, "settings_rr": self.s.rr, "settings_include_symbols": self.s.include_symbols, "settings_req_trend": bool(self.s.req_ema and self.s.req_mtf), "settings_entry_level": ("maximum" if (not self.s.req_ema and not self.s.req_mtf and self.s.min_confluence == 0) else "standard"), "settings_exit_mode": self.s.exit_mode, "settings_sl_pips": self.s.sl_pips, "settings_tp_pips": self.s.tp_pips, "settings_max_open": self.s.max_open_positions, "settings_daily_loss": self.s.max_daily_loss_pct, "settings_tf": self.s.timeframe,
                 "scan": {"symbols": len(self.scanner), "accepted": sum(1 for r in self.scanner.values() if r.get("state") in ("ACCEPTED", "TRADED")),
                          "last_cycle_ms": round(self.last_cycle_ms), "last_cycle_at": self.last_cycle_at, "running": self.scan["running"],
                          "duration_s": self.scan["duration_s"], "progress": self.scan["progress"], "total": self.scan["total"],

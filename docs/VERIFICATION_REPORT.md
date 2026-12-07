@@ -66,3 +66,8 @@ Tell me to revert any of these.
 - One-tap dashboard button: trend filters (EMA, higher-timeframe) become optional and min confluence is 0. Engulfing + higher volume + valid stop distance still required. Standard restores the defaults.
 - Not weakened: risk-based sizing, stop-distance limits, broker stop validation, spread/drift/age gates, daily-loss/drawdown limits, Emergency Stop, REAL typed confirmation.
 - More entries means more losing trades as well; no profitability claim. Order fills still untested on a real terminal.
+
+## Dashboard rebuilt to the user's mock-up layout
+- Header (logo, title, tagline, connection pill, Emergency Stop), icon sidebar, Account / Trading Controls (Auto Trade ON/OFF, Emergency Stop, risk, timeframe) / Market Scanner row, live chart with OHLC header, Quick Settings, Open Trades, Activity Log, bottom status bar. Dark theme.
+- Auto Trade ON = DEMO (or REAL with the typed confirmation on a real account); OFF = Analysis only. Volume filter shown as always on; news filter shown as unavailable; "Copy log" instead of "Clear Log".
+- Checked in a headless browser against the SIMULATOR only.

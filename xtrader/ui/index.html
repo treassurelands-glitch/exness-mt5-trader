@@ -5,12 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Exness MT5 Trader</title>
 <style>
-:root{--bg:#0f1318;--panel:#171d25;--panel2:#1d252f;--line:#2a3441;--text:#e6ebf1;--mute:#8b98a9;--accent:#4aa8ff;--ok:#2fbf71;--warn:#e8a93a;--bad:#ef5350;--real:#d32f2f;--demo:#1e9e5a;--sim:#6a7bd1;--off:#4a5666}
-@media (prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#f3f5f8;--panel:#fff;--panel2:#eef1f5;--line:#d9dfe7;--text:#18212b;--mute:#5d6b7c;--accent:#1769c2;--ok:#17854c;--warn:#b7791f;--bad:#c62828}}
+:root{color-scheme:dark;--bg:#04070d;--panel:#0b1220;--panel2:#111b2e;--line:#1c2a44;--text:#e9eef6;--mute:#8d9bb2;--accent:#3da2ff;--ok:#22c55e;--warn:#f5b301;--bad:#ef4444;--real:#d32f2f;--demo:#1e9e5a;--sim:#6a7bd1;--off:#4a5666}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
 button,input,select,textarea{font:inherit;color:inherit}
-#banner{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:8px 16px;color:#fff;background:var(--off)}
-#banner.DEMO{background:var(--demo)}#banner.REAL{background:var(--real);animation:pulse 2s infinite}#banner.SIM{background:var(--sim)}
+#banner{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:8px 18px;color:#fff;background:linear-gradient(180deg,#0a111d,#060a12);border-bottom:3px solid var(--off);--modecol:var(--off)}
+#banner.DEMO{--modecol:var(--demo);border-bottom-color:var(--demo)}#banner.REAL{--modecol:var(--real);border-bottom-color:var(--real);animation:pulse 2s infinite}#banner.SIM{border-bottom-color:var(--sim)}
+.bbrand{display:flex;gap:12px;align-items:center}.btitle{font:italic 700 26px/1.1 "Segoe UI",sans-serif;letter-spacing:.01em}.btag{font:italic 14px/1.2 "Segoe UI",sans-serif;color:#d6deea}
+.modepill{padding:3px 12px;border-radius:99px;font-weight:700;font-size:12.5px;letter-spacing:.04em;background:var(--modecol);color:#fff}
+#bConn.on{background:rgba(34,197,94,.18);color:#4ade80;border:1px solid #22c55e;padding:6px 14px;font-size:15px;font-weight:600;box-shadow:0 0 10px rgba(34,197,94,.3)}
 @keyframes pulse{50%{filter:brightness(1.25)}}
 #banner .mode{font-weight:700;letter-spacing:.04em;font-size:15px}#banner .sub{opacity:.92;font-size:12.5px}
 #banner .sp{flex:1}
@@ -19,10 +21,11 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn.danger{background:var(--bad);border-color:var(--bad);color:#fff;font-weight:700}.btn.sm{padding:3px 8px;font-size:12px}
 .btn[disabled]{opacity:.45;cursor:not-allowed}
 #emerg{background:#fff;color:#b71c1c;border:2px solid #b71c1c;font-weight:800}
-.shell{display:grid;grid-template-columns:190px 1fr;min-height:calc(100vh - 48px)}
-nav{background:var(--panel);border-right:1px solid var(--line);padding:10px 8px;display:flex;flex-direction:column;gap:2px}
-nav button{text-align:left;background:none;border:0;border-radius:7px;padding:8px 10px;cursor:pointer;color:var(--mute)}
-nav button.on{background:var(--panel2);color:var(--text);font-weight:600}
+.shell{display:grid;grid-template-columns:104px 1fr;min-height:calc(100vh - 100px)}
+nav{background:#070d18;border-right:1px solid var(--line);padding:8px 6px;display:flex;flex-direction:column;gap:4px;overflow:auto}
+nav button{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;border-left:3px solid transparent;border-radius:8px;padding:10px 4px;cursor:pointer;color:#b4c0d3;font-size:12.5px}
+nav button .ic{font-size:22px;line-height:1}
+nav button.on{background:#14203a;color:#ffc933;border-left-color:#ffc933;font-weight:600}
 main{padding:16px;min-width:0}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
@@ -44,17 +47,27 @@ dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);bo
 pre{white-space:pre-wrap;word-break:break-word;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;max-height:50vh;overflow:auto}
 .chk-line{display:flex;gap:8px;align-items:flex-start;margin:6px 0}svg.chart{width:100%;height:170px;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
 h2{margin:0 0 12px;font-size:18px}.split{display:grid;gap:12px;grid-template-columns:1fr 1fr}
-.dgrid{display:grid;gap:12px;grid-template-columns:2fr 1fr;grid-template-areas:"chart quick" "pos pos" "log log"}.dchart{grid-area:chart}#dQuick{grid-area:quick}.dpos{grid-area:pos}.dlog{grid-area:log}.qs{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.logbox{max-height:200px;overflow:auto;font:12px/1.5 Consolas,monospace;margin-top:6px}
+.dash{display:grid;gap:12px;grid-template-columns:repeat(12,1fr)}.dash>.card{padding:12px 14px}.sp3{grid-column:span 3}.sp4{grid-column:span 4}.sp5{grid-column:span 5}.sp6{grid-column:span 6}.sp8{grid-column:span 8}
+.ph{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:16px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0}
+.kv{display:grid;grid-template-columns:auto 1fr auto;gap:5px 14px;font-size:15px}.kv span:nth-child(odd){color:#c3cddd}.kv b{font-variant-numeric:tabular-nums}
+.badge{padding:1px 10px;border-radius:7px;font-size:12px;font-weight:700;background:#123a6b;border:1px solid #2f7de1;color:#cfe4ff}.badge.REAL{background:#5b1212;border-color:#ef4444;color:#fecaca}
+.atbtn{flex:1;min-width:110px;border:1px solid;border-radius:9px;padding:16px 8px;font-size:17px;font-weight:700;line-height:1.15;cursor:pointer;color:#fff;text-align:center;opacity:.55}
+.atbtn.on{opacity:1;box-shadow:0 0 14px var(--glow)}.atbtn.go{background:linear-gradient(#22a456,#167a3c);border-color:#37d26d;--glow:rgba(34,197,94,.5)}.atbtn.stop{background:linear-gradient(#d12b2b,#9c1b1b);border-color:#f26a6a;--glow:rgba(239,68,68,.5)}
+.bigem{width:100%;margin-top:10px;padding:12px;border-radius:9px;border:1px solid #f26a6a;background:linear-gradient(#d12b2b,#a01d1d);color:#fff;font-size:16px;font-weight:800;cursor:pointer}
+.fr{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center}.fr label{margin:0;font-size:14px;color:#d3dbe8}
+.sc{display:grid;grid-template-columns:14px 1fr auto auto;gap:6px 10px;align-items:center;font-size:15px}.dot{width:12px;height:12px;border-radius:50%}
+.cb{display:flex;align-items:center;gap:9px;margin:7px 0;font-size:14.5px}.cb input{width:18px;height:18px}
+.qs{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.logbox{max-height:200px;overflow:auto;font:12px/1.5 Consolas,monospace;margin-top:6px}
 .brand{display:flex;gap:8px;align-items:center;padding:6px 8px 12px;border-bottom:1px solid var(--line);margin-bottom:6px}.brand b{display:block;font-size:13px}.brand span{font-size:10.5px;color:var(--mute)}
-#foot{position:sticky;bottom:0;display:flex;gap:16px;flex-wrap:wrap;padding:6px 16px;background:var(--panel);border-top:1px solid var(--line);font-size:12px;color:var(--mute);z-index:10}
-@media (max-width:860px){.dgrid{grid-template-columns:1fr;grid-template-areas:"chart" "quick" "pos" "log"}}
-@media (max-width:860px){.shell{grid-template-columns:1fr}nav{flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid var(--line)}nav button{white-space:nowrap}.split{grid-template-columns:1fr}main{padding:12px 16px}}
+#foot{position:sticky;bottom:0;display:flex;gap:22px;flex-wrap:wrap;align-items:center;padding:8px 18px;background:#060b14;border-top:1px solid var(--line);font-size:14px;color:#c3cddd;z-index:10}#foot b.ok{color:#4ade80}#foot .r{margin-left:auto;font-weight:700;color:#fff}
+@media (max-width:1180px){.sp3,.sp4,.sp5,.sp6,.sp8{grid-column:span 12}}
+@media (max-width:860px){.shell{grid-template-columns:1fr}nav{flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid var(--line)}nav button{white-space:nowrap;flex:0 0 auto;border-left:0}.split{grid-template-columns:1fr}main{padding:12px 16px}}
 body,.card,table,td,th,p,div{-webkit-user-select:text;user-select:text}
 .btn,button{-webkit-user-select:none;user-select:none}
 </style>
 </head>
 <body>
-<div id="banner" class="OFF"><span class="mode" id="bMode">CONNECTING…</span><span class="sub" id="bSub"></span><span class="sp"></span><span class="pill" id="bConn" style="background:rgba(0,0,0,.25);color:#fff;border-color:rgba(255,255,255,.4)">—</span><button class="btn" id="emerg" title="Close this app's positions and halt trading">■ EMERGENCY STOP</button></div>
+<div id="banner" class="OFF"><div class="bbrand"><svg width="46" height="46" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#0f2f5c"/><path d="M6 23l7-8 4 4 9-11" fill="none" stroke="#ffd028" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg><div><div class="btitle">MT5 Trader</div><div class="btag">Smart &bull; Automatic &bull; Disciplined</div></div></div><span class="modepill" id="bMode">CONNECTING…</span><span class="sub" id="bSub" style="font-size:12.5px;color:#aab6c9"></span><span class="sp"></span><span class="pill" id="bConn">—</span><button class="btn" id="emerg" title="Close this app's positions and halt trading">&#9632; EMERGENCY STOP</button></div>
 <div class="shell">
 <nav id="nav"></nav>
 <main id="main"></main>
@@ -85,21 +98,22 @@ function copyText(txt,btn){const done=ok=>{if(btn){const o=btn.dataset.o||btn.te
   const fb=()=>{try{const a=document.createElement("textarea");a.value=txt;a.style.position="fixed";a.style.opacity="0";document.body.appendChild(a);a.select();const ok=document.execCommand("copy");a.remove();done(ok)}catch(e){done(false)}};
   try{navigator.clipboard.writeText(txt).then(()=>done(true),fb)}catch(e){fb()}}
 const hasSelection=()=>{try{return String(window.getSelection()).length>0}catch(e){return false}};
-const PAGES=[["dashboard","Dashboard"],["scanner","Market scanner"],["positions","Positions & orders"],["history","Trade history"],["chart","Chart"],["audit","Decision audit"],["strategy","Strategy"],["backtest","Backtesting"],["analytics","Analytics"],["diagnostics","Diagnostics"],["settings","Settings"]];
-const BRAND=`<div class="brand"><svg width="30" height="30" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#1769c2"/><path d="M7 22l6-7 4 4 8-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b>MT5 Trader</b><span>Smart &bull; Automatic &bull; Disciplined</span></div></div>`;
-$("#nav").innerHTML=BRAND+PAGES.map(([k,n])=>`<button data-p="${k}">${n}</button>`).join("");
+const PAGES=[["dashboard","Dashboard","&#127968;"],["scanner","Scanner","&#128225;"],["positions","Open Trades","&#128188;"],["history","History","&#128337;"],["chart","Chart","&#128200;"],["audit","Logs","&#128196;"],["strategy","Strategy","&#129517;"],["backtest","Backtest","&#128260;"],["analytics","Analytics","&#128202;"],["diagnostics","Diagnostics","&#129658;"],["settings","Settings","&#9881;&#65039;"],["about","About","&#8505;&#65039;"]];
+$("#nav").innerHTML=PAGES.map(([k,n,i])=>`<button data-p="${k}"><span class="ic">${i}</span><span>${n}</span></button>`).join("");
 $("#nav").onclick=e=>{const b=e.target.closest("button");if(b){page=b.dataset.p;LS.set("page",page);render()}};
-
+function pAbout(){ $("#main").innerHTML=`<div class="card"><h3>About</h3><p><b>MT5 Trader</b> — a local companion that scans your MetaTrader 5 terminal, explains every decision and, only when you switch it on, places orders on the connected account.</p><p class="note">Trading carries risk of loss. Nothing here is a promise or prediction of profit. The app starts in Analysis only every time; Live trading needs a typed confirmation.</p><p class="help">Independent software, not affiliated with or endorsed by any broker.</p></div>` }
 function banner(){
   if(!S)return;
   const m=S.mode, a=S.account; let cls=m.mode==="OFF"?"OFF":(m.mode==="REAL"?"REAL":(a&&a.mode==="SIM"?"SIM":"DEMO"));
   $("#banner").className=cls; $("#bMode").textContent=m.label;
-  $("#bSub").textContent=a?`${a.mode} account ${a.login} · ${a.server} · ${S.broker} bridge`:"No account connected";
-  $("#bConn").textContent=S.connection;
-  const sc=S.scan||{};$("#foot").innerHTML=`<span>${a?(a.mode==="SIM"?"&#9679; Simulator (not MT5)":"&#9679; Connected to MT5"):"&#9675; Not connected"}</span><span>${a?esc(a.server)+" · "+esc(String(a.login)):""}</span><span>Balance ${a?fmt(a.balance)+" "+esc(a.currency):"—"}</span><span>Equity ${a?fmt(a.equity):"—"}</span><span>Symbols ${sc.symbols??"—"}</span><span>Last scan ${sc.duration_s??"—"} s</span><span>${new Date().toLocaleTimeString()}</span>`;
+  $("#bSub").textContent=a?`${a.mode} account ${a.login} · ${a.server}`:"No account connected";
+  const on=!!a; const bc=$("#bConn"); bc.className="pill"+(on?" on":""); bc.textContent=on?(a.mode==="SIM"?"\u25CF Simulator (not MT5)":"\u25CF Connected to MT5"):"\u25CB Not connected";
+  const sc=S.scan||{};
+  $("#foot").innerHTML=`<span>&#128246; MT5 Bridge: <b class="${on?"ok":"bad"}">${on?"Active":"Inactive"}</b></span><span>Account: ${a?esc(String(a.login))+" ("+esc(a.mode)+")":"—"}</span><span>Scanner: <b class="${sc.running||sc.symbols?"ok":"warn"}">${sc.running?"Active":(sc.symbols?"Idle (last scan "+(sc.duration_s??"—")+" s)":"Idle")}</b></span><span>Auto-Trade: <b class="${m.mode==="OFF"?"warn":"ok"}">${m.mode==="OFF"?"Off":"Armed"}</b></span><span>&#128339; ${new Date().toLocaleTimeString()} (GMT${-new Date().getTimezoneOffset()/60>=0?"+":""}${-new Date().getTimezoneOffset()/60})</span><span class="r">MT5 Trader</span>`;
 }
-$("#emerg").onclick=guard(async()=>{ if(!confirm("EMERGENCY STOP\n\nThis halts all trading and closes this app's open positions at market. Continue?"))return;
+const doEmergency=guard(async()=>{ if(!confirm("EMERGENCY STOP\n\nThis halts all trading and closes this app's open positions at market. Continue?"))return;
   const r=await api("/api/emergency_stop",{body:{}}); toast(`Emergency stop done. Closed ${r.closed.length}, failed ${r.failed.length}`,r.failed.length>0); poll()});
+$("#emerg").onclick=doEmergency;
 
 async function poll(){ try{S=await api("/api/state");banner(); if(page==="dashboard")drawDashboard(); }catch(e){$("#bMode").textContent="BRIDGE UNREACHABLE";$("#banner").className="OFF"} }
 setInterval(poll,2000);
@@ -107,17 +121,20 @@ window.onresize=()=>{if(page==="dashboard"&&dashData)drawChart("#dC",dashData);i
 
 function render(){
   document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.p===page));
-  ({dashboard:pDashboard,scanner:pScanner,positions:pPositions,history:pHistory,chart:pChart,audit:pAudit,strategy:pStrategy,backtest:pBacktest,analytics:pAnalytics,diagnostics:pDiag,settings:pSettings})[page]();
+  ({dashboard:pDashboard,scanner:pScanner,positions:pPositions,history:pHistory,chart:pChart,audit:pAudit,strategy:pStrategy,backtest:pBacktest,analytics:pAnalytics,diagnostics:pDiag,settings:pSettings,about:pAbout})[page]();
 }
 
 /* ---------------- Dashboard ---------------- */
 function pDashboard(){ $("#main").innerHTML=`<div id="dTop"></div>
- <div class="dgrid mt">
-  <div class="card dchart"><div class="row"><h3 style="margin:0">Live chart</h3><select id="dSym" style="max-width:190px"></select><span class="help" id="dI"></span></div>
-   <canvas id="dC" style="width:100%;height:380px;display:block;margin-top:8px"></canvas><div class="help mt" id="dLg"></div></div>
-  <div class="card" id="dQuick"></div>
-  <div class="card dpos" id="dPos"></div>
-  <div class="card dlog" id="dLog"></div>
+ <div class="dash">
+  <div class="card sp3" id="dAcct"></div>
+  <div class="card sp5" id="dCtrl"></div>
+  <div class="card sp4" id="dScan"></div>
+  <div class="card sp8"><div class="ph" style="margin-bottom:4px"><span style="font-size:20px">&#129689;</span><b id="dTitle" style="font-size:17px"></b><span id="dI" style="font-size:13px"></span><span style="flex:1"></span><select id="dSym" style="max-width:170px"></select></div>
+   <canvas id="dC" style="width:100%;height:340px;display:block"></canvas><div class="help mt" id="dLg"></div></div>
+  <div class="card sp4" id="dQuick"></div>
+  <div class="card sp6" id="dPos"></div>
+  <div class="card sp6" id="dLog"></div>
  </div><p class="note mt">Trading carries risk of loss. Nothing in this software is a promise or prediction of profit; every figure shown comes from your terminal or from a clearly labelled simulation.</p>`;
   dashStart(); drawDashboard(); }
 let dashTimer=null,dashLive=null,dashData=null,dashBusy=false,dashLoadedAt=0,dashSym=LS.get("dashSym","");
@@ -137,48 +154,85 @@ async function dashStart(){
 }
 async function dashLog(){ const el=$("#dLog"); if(!el)return;
   try{const r=await api("/api/events?limit=60");const rows=r.events;
-    const txt=rows.map(e=>`${new Date(e.ts*1000).toLocaleTimeString()}  ${e.level}  ${e.msg}`).join("\n");
-    el.innerHTML=`<div class="row"><h3 style="margin:0">Activity log</h3><span class="sp" style="flex:1"></span><button class="btn sm" id="lgCopy">Copy log</button></div><div class="logbox">${rows.length?rows.map(e=>`<div><span class="mute">${new Date(e.ts*1000).toLocaleTimeString()}</span> <span class="${e.level==="ERROR"?"bad":e.level==="WARN"||e.level==="WARNING"?"warn":"ok"}">${esc(e.level)}</span> ${esc(e.msg)}</div>`).join(""):'<span class="mute">No events yet.</span>'}</div><p class="help">The log is part of the audit trail and cannot be cleared from here.</p>`;
+    const txt=rows.map(e=>`${new Date(e.ts*1000).toLocaleString()}  ${e.level}  ${e.msg}`).join("\n");
+    const ic=l=>l==="ERROR"?"&#10060;":(l==="WARN"||l==="WARNING")?"&#9888;&#65039;":l==="INFO"?"&#8505;&#65039;":"&#9989;";
+    el.innerHTML=`<div class="ph"><span style="font-size:20px">&#128196;</span>Trading Activity Log<span style="flex:1"></span><button class="btn sm" id="lgCopy">Copy log</button></div><div class="logbox" style="max-height:190px">${rows.length?rows.map(e=>`<div style="padding:2px 0">${ic(e.level)} <span class="mute">${new Date(e.ts*1000).toLocaleString()}</span> &nbsp; ${esc(e.msg)}</div>`).join(""):'<span class="mute">No events yet.</span>'}</div><p class="help" style="margin:6px 0 0">The log is the audit trail and cannot be cleared from here.</p>`;
     $("#lgCopy").onclick=()=>copyText(txt,$("#lgCopy"))}catch(e){} }
-let dashLogAt=0;
+let dashLogAt=0,dashScanAt=0,dashScan=[];
+const SIX="XAUUSD,EURUSD,USDJPY,GBPUSD,AUDUSD,USDCAD";
+async function qsSave(body,extra){ try{await api("/api/settings",{body});toast("Saved");settingsCache=null;if(extra)extra();poll()}catch(e){toast(e.message,true);poll()} }
+function opts(list,cur){ return list.map(([v,l])=>`<option value="${v}" ${String(v)===String(cur)?"selected":""}>${l}</option>`).join("") }
 function drawDashboard(){
-  const el=$("#dTop"); if(!el||!S)return; const a=S.account,r=S.risk||{},h=S.halts||{}; const m=S.mode.mode;
-  const halts=Object.entries(h).map(([k,v])=>`<div class="alert"><b>${esc(k.replace("_"," ").toUpperCase())}</b> — ${esc(v)} ${["order_unconfirmed","drawdown"].includes(k)?`<button class="btn sm" data-clear="${k}">Clear after review</button>`:""} ${k==="emergency"?`<button class="btn sm" id="resetEm">Reset emergency stop…</button>`:""}</div>`).join("");
-  el.innerHTML=`${halts}
-  <div class="grid">
-   <div class="card"><h3>Balance</h3><div class="big">${a?fmt(a.balance):"—"} <span class="mute" style="font-size:13px">${a?esc(a.currency):""}</span></div></div>
-   <div class="card"><h3>Equity</h3><div class="big">${a?fmt(a.equity):"—"}</div></div>
-   <div class="card"><h3>Today P/L</h3><div class="big ${r.daily_pnl<0?"bad":"ok"}">${fmt(r.daily_pnl)}</div><div class="help">daily loss ${fmt(Math.max(r.daily_loss_pct,0))}% of ${r.daily_limit_pct}% limit</div></div>
-   <div class="card"><h3>Drawdown from peak</h3><div class="big">${fmt(r.drawdown_pct)}%</div><div class="help">peak ${fmt(r.peak_equity)} · limit ${r.drawdown_limit_pct}%</div></div>
-   <div class="card"><h3>Open risk</h3><div class="big">${fmt(r.open_risk_pct)}%</div><div class="help">risk/trade ${S.settings_risk_pct}%</div></div>
-   <div class="card"><h3>Margin level</h3><div class="big">${a&&a.margin_level?fmt(a.margin_level,0)+"%":"—"}</div></div>
-   <div class="card"><h3>Trades today</h3><div class="big">${r.trades_today??"—"}</div></div>
-   <div class="card"><h3>Scanner</h3><div class="big">${S.scan.symbols}</div><div class="help ${S.scan.complete===false?"warn":""}">${esc(S.scan.coverage||"")}<br>${S.scan.accepted} accepted · ${S.scan.running?"scanning "+S.scan.progress+"/"+S.scan.total:"last scan "+(S.scan.duration_s??"—")+" s"}</div></div>
-  </div>`;
-  const q=$("#dQuick"); if(q&&!q.contains(document.activeElement)){ q.innerHTML=`<h3>Controls</h3>
-     <label>Execution mode (manual switch only)</label>
-     <div class="row"><button class="btn ${m==="OFF"?"primary":""}" data-mode="OFF">Analysis only</button><button class="btn ${m==="DEMO"?"primary":""}" data-mode="DEMO">Demo trading</button><button class="btn danger" data-mode="REAL">Live trading…</button></div>
-     <p class="help">Starts in Analysis only every time. Live trading needs a typed confirmation and never switches on by itself.</p>
-     <div class="qs"><div><label>Risk per trade %</label><input data-qs="risk_pct" type="number" step="0.1" min="0.01" value="${S.settings_risk_pct}"></div>
-      <div style="grid-column:1/3"><label>Entry level (how strict the strategy checks are)</label><div class="row"><button class="btn ${S.settings_entry_level!=="maximum"?"primary":""}" data-level="standard">Standard</button><button class="btn ${S.settings_entry_level==="maximum"?"primary":""}" data-level="maximum">Maximum</button></div><div class="help">Maximum: trend filters become optional and no extra confluence is needed, so any engulfing candle with higher volume and a valid stop can trade. More trades, including more losing ones. Position sizing, stop checks, daily-loss limit and Emergency Stop stay on.</div></div>
-      <div style="grid-column:1/3"><label>Stop-loss / take-profit mode</label><select data-qs="exit_mode"><option value="structure" ${S.settings_exit_mode!=="fixed_pips"?"selected":""}>Strategy (stop beyond pattern, TP in R)</option><option value="fixed_pips" ${S.settings_exit_mode==="fixed_pips"?"selected":""}>My own fixed pips</option></select></div>
-      ${S.settings_exit_mode==="fixed_pips"?`<div><label>Stop loss (pips)</label><input data-qs="sl_pips" type="number" step="0.5" min="0.5" value="${S.settings_sl_pips}"></div><div><label>Take profit (pips)</label><input data-qs="tp_pips" type="number" step="0.5" min="0.5" value="${S.settings_tp_pips}"></div>`:`<div><label>Take profit (R multiple)</label><input data-qs="rr" type="number" step="0.1" min="0.5" value="${S.settings_rr}"></div>`}
-      <div><label>Max open positions</label><input data-qs="max_open_positions" type="number" step="1" min="1" value="${S.settings_max_open??""}"></div>
-      <div><label>Max daily loss %</label><input data-qs="max_daily_loss_pct" type="number" step="0.5" min="0.1" value="${S.settings_daily_loss??""}"></div>
-      <div><label>Timeframe</label><select data-qs="timeframe">${["M5","M15","M30","H1"].map(x=>`<option ${x===S.settings_tf?"selected":""}>${x}</option>`).join("")}</select></div></div>
-     <p class="help">Fixed pips: 1 pip = 0.0001 (0.01 on JPY pairs; smallest price step on 2-digit instruments such as gold). A fixed stop must still sit inside the stop-distance limits (ATR/ADR) in Settings → Exits, or the setup is rejected, never silently altered. Changes are saved immediately, checked against the safety limits, and remembered next time. Execution mode is never remembered: the app always starts in Analysis only.</p>
-     <div class="row mt"><button class="btn primary" id="cAuto">Attach to MT5</button><button class="btn" id="cOff">Disconnect</button></div>
-     ${S.last_error?`<p class="help warn">Last error: ${esc(S.last_error)}</p>`:""}`;
-    q.querySelectorAll("[data-mode]").forEach(b=>b.onclick=guard(()=>setMode(b.dataset.mode)));
-    q.querySelectorAll("[data-level]").forEach(b=>b.onclick=guard(async()=>{const mx=b.dataset.level==="maximum";await api("/api/settings",{body:{req_ema:!mx,req_mtf:!mx,min_confluence:mx?0:3}});toast(mx?"Entry level: Maximum":"Entry level: Standard");settingsCache=null;poll()}));
-    q.querySelectorAll("[data-qs]").forEach(i=>i.onchange=async()=>{const v=(i.tagName==="SELECT"&&i.dataset.qs!=="timeframe"&&i.dataset.qs!=="exit_mode")?Number(i.value):(i.tagName==="SELECT"?i.value:Number(i.value));try{await api("/api/settings",{body:{[i.dataset.qs]:v}});toast("Saved");settingsCache=null;dashData=null;i.blur();poll();if(i.dataset.qs==="timeframe")dashLoadChart()}catch(e){toast(e.message,true);i.blur();poll()}});
-    $("#cAuto").onclick=guard(async()=>{const r=await api("/api/connect",{body:{}});toast("Connected to "+r.account.mode+" account "+r.account.login);poll()});
-    $("#cOff").onclick=guard(async()=>{await api("/api/disconnect",{body:{}});poll()});
-  }
-  const pe=$("#dPos"); if(pe)pe.innerHTML=`<h3>Open positions</h3>${posTable(S.positions)}`;
+  const el=$("#dTop"); if(!el||!S)return; const a=S.account,r=S.risk||{},h=S.halts||{}; const m=S.mode.mode, sc=S.scan||{};
+  el.innerHTML=Object.entries(h).map(([k,v])=>`<div class="alert"><b>${esc(k.replace("_"," ").toUpperCase())}</b> — ${esc(v)} ${["order_unconfirmed","drawdown"].includes(k)?`<button class="btn sm" data-clear="${k}">Clear after review</button>`:""} ${k==="emergency"?`<button class="btn sm" id="resetEm">Reset emergency stop…</button>`:""}</div>`).join("");
   el.querySelectorAll("[data-clear]").forEach(b=>b.onclick=guard(async()=>{await api(`/api/halts/${b.dataset.clear}/clear`,{body:{}});poll()}));
   const re=$("#resetEm"); if(re)re.onclick=guard(async()=>{const t=prompt("Type RESET to clear the emergency stop. Trading will stay OFF until you re-enable it.");if(t===null)return;await api("/api/emergency_reset",{body:{confirm:t}});poll()});
+  // ---- account
+  $("#dAcct").innerHTML=`<div class="ph"><span style="font-size:20px">&#128100;</span>Account Information</div><div class="kv">
+    <span>Account #:</span><b>${a?esc(String(a.login)):"—"}</b><span>${a?`<span class="badge ${a.mode==="REAL"?"REAL":""}">${esc(a.mode)}</span>`:""}</span>
+    <span>Balance:</span><b>${a?fmt(a.balance)+" "+esc(a.currency):"—"}</b><span></span>
+    <span>Equity:</span><b>${a?fmt(a.equity)+" "+esc(a.currency):"—"}</b><span></span>
+    <span>Free Margin:</span><b>${a?fmt(a.free_margin)+" "+esc(a.currency):"—"}</b><span></span>
+    <span>Leverage:</span><b>${a&&a.leverage?"1:"+a.leverage:"—"}</b><span></span></div>
+    <div class="help mt">Today P/L <b class="${r.daily_pnl<0?"bad":"ok"}">${fmt(r.daily_pnl)}</b> · drawdown ${fmt(r.drawdown_pct)}% · open risk ${fmt(r.open_risk_pct)}% · trades today ${r.trades_today??"—"}</div>`;
+  // ---- controls (not redrawn while a field has focus)
+  const c=$("#dCtrl"); if(c&&!c.contains(document.activeElement)){
+    const halted=Object.keys(h).length>0, ready=a&&!halted;
+    const rl=[0.25,0.5,1,1.5,2,3,5]; if(!rl.includes(S.settings_risk_pct))rl.push(S.settings_risk_pct); rl.sort((x,y)=>x-y);
+    c.innerHTML=`<div class="ph"><span style="font-size:20px">&#9881;&#65039;</span>Trading Controls</div>
+     <div class="row" style="flex-wrap:nowrap;align-items:stretch;gap:10px">
+      <div style="flex:1.1;min-width:0"><div class="row" style="flex-wrap:nowrap;gap:8px"><button class="atbtn go ${m!=="OFF"?"on":""}" id="atOn">&#128200;<br>Auto Trade<br>ON</button><button class="atbtn stop ${m==="OFF"?"on":""}" id="atOff">&#9632;<br>Auto Trade<br>OFF</button></div></div>
+      <div style="flex:1;min-width:0" class="fr"><label>Risk Per Trade:</label><select data-qs="risk_pct">${opts(rl.map(x=>[x,x+"%"]),S.settings_risk_pct)}</select>
+        <label>Timeframe:</label><select data-qs="timeframe">${opts(["M5","M15","M30","H1"].map(x=>[x,x]),S.settings_tf)}</select>
+        <label>Strategy:</label><select disabled><option>Confluence</option></select></div></div>
+     <div class="row" style="flex-wrap:nowrap;gap:10px;align-items:center"><button class="bigem" id="bigEm" style="flex:1.1">&#9632; EMERGENCY STOP</button>
+      <div style="flex:1" class="${halted?"bad":(ready?"ok":"warn")}">${halted?"&#9888;&#65039; Halted — see alert above":(!a?"&#9675; Not connected to MT5":(m==="OFF"?"&#9679; Ready — Auto Trade is OFF (analysis only)":"&#9989; Bot Ready for Trading"))}</div></div>
+     <div class="row mt"><button class="btn sm" id="cAuto">Attach to MT5</button><button class="btn sm" id="cOff">Disconnect</button>${S.last_error?`<span class="help warn">Last error: ${esc(S.last_error)}</span>`:""}</div>`;
+    $("#atOn").onclick=guard(()=>{ if(!S.account){toast("Attach to MT5 first",true);return} return setMode(S.account.mode==="REAL"?"REAL":"DEMO") });
+    $("#atOff").onclick=guard(()=>setMode("OFF"));
+    $("#bigEm").onclick=doEmergency;
+    $("#cAuto").onclick=guard(async()=>{const r=await api("/api/connect",{body:{}});toast("Connected to "+r.account.mode+" account "+r.account.login);poll()});
+    $("#cOff").onclick=guard(async()=>{await api("/api/disconnect",{body:{}});poll()});
+    c.querySelectorAll("[data-qs]").forEach(i=>i.onchange=()=>qsSave({[i.dataset.qs]:i.dataset.qs==="timeframe"?i.value:Number(i.value)},i.dataset.qs==="timeframe"?()=>{dashData=null;dashLoadChart()}:null));
+  }
+  // ---- scanner
+  if(Date.now()-dashScanAt>4000){dashScanAt=Date.now();api("/api/scanner").then(x=>{dashScan=x.rows;drawDashScan()}).catch(()=>{})}
+  drawDashScan();
+  // ---- quick settings
+  const q=$("#dQuick"); if(q&&!q.contains(document.activeElement)){
+    const inc=S.settings_include_symbols||"", symv=inc===""?"all":(inc===SIX?"six":"custom"), fixed=S.settings_exit_mode==="fixed_pips";
+    q.innerHTML=`<div class="ph"><span style="font-size:20px">&#128295;</span>Quick Settings</div><div class="fr">
+      <label>Trading Mode:</label><select id="qMode"><option value="OFF" ${m==="OFF"?"selected":""}>Analysis only</option><option value="DEMO" ${m==="DEMO"?"selected":""}>Demo trading</option><option value="REAL" ${m==="REAL"?"selected":""}>Live Trading…</option></select>
+      <label>Symbols:</label><select id="qSym"><option value="all" ${symv==="all"?"selected":""}>All markets</option><option value="six" ${symv==="six"?"selected":""}>My 6 pairs</option>${symv==="custom"?`<option selected>Custom list</option>`:""}</select>
+      <label>Max Open Trades:</label><input data-q="max_open_positions" type="number" min="1" max="100" step="1" value="${S.settings_max_open??""}">
+      <label>Max Daily Loss %:</label><input data-q="max_daily_loss_pct" type="number" min="0.1" max="50" step="0.5" value="${S.settings_daily_loss??""}">
+      <label>Exit mode:</label><select data-q="exit_mode"><option value="structure" ${fixed?"":"selected"}>Strategy (pattern stop)</option><option value="fixed_pips" ${fixed?"selected":""}>My own pips</option></select>
+      <label>Take Profit:</label>${fixed?`<input data-q="tp_pips" type="number" min="0.5" step="0.5" value="${S.settings_tp_pips}">`:`<input data-q="rr" type="number" min="0.5" max="10" step="0.1" value="${S.settings_rr}" title="R multiple">`}
+      <label>Stop Loss:</label>${fixed?`<input data-q="sl_pips" type="number" min="0.5" step="0.5" value="${S.settings_sl_pips}">`:`<input disabled value="Auto (pattern + ATR)">`}</div>
+     <div class="help">${fixed?"Pips: 1 pip = 0.0001 (0.01 on JPY pairs; smallest step on 2-digit instruments). A stop outside the ATR/ADR limits is rejected, never altered.":"Take profit in R (multiples of the risk); the stop sits beyond the engulfing pattern."}</div>
+     <div class="cb mt"><input type="checkbox" id="qTrend" ${S.settings_req_trend?"checked":""}><label for="qTrend" style="margin:0;color:var(--text);font-size:14.5px">Use Trend Filter (EMA)</label></div>
+     <div class="cb"><input type="checkbox" checked disabled><label style="margin:0;color:var(--text);font-size:14.5px" title="The volume rule is part of the engulfing signal definition and is always on">Use Volume Filter (always on)</label></div>
+     <div class="cb"><input type="checkbox" disabled><label style="margin:0;color:var(--mute);font-size:14.5px" title="No news data source is connected">Enable News Filter (unavailable)</label></div>
+     <div class="row mt"><span class="help">Entry level:</span><button class="btn sm ${S.settings_entry_level!=="maximum"?"primary":""}" data-level="standard">Standard</button><button class="btn sm ${S.settings_entry_level==="maximum"?"primary":""}" data-level="maximum">Maximum</button></div>
+     <p class="help">Everything saves instantly, is checked against the safety limits and is remembered. Execution mode is never remembered: the app always starts in Analysis only.</p>`;
+    $("#qMode").onchange=()=>{const v=$("#qMode").value; if(v===m)return; Promise.resolve(setMode(v)).finally(()=>{poll()})};
+    $("#qSym").onchange=()=>{const v=$("#qSym").value; if(v==="custom")return; qsSave({include_symbols:v==="six"?SIX:""})};
+    $("#qTrend").onchange=()=>qsSave({req_ema:$("#qTrend").checked,req_mtf:$("#qTrend").checked});
+    q.querySelectorAll("[data-q]").forEach(i=>i.onchange=()=>qsSave({[i.dataset.q]:i.tagName==="SELECT"?i.value:Number(i.value)}));
+    q.querySelectorAll("[data-level]").forEach(b=>b.onclick=guard(()=>{const mx=b.dataset.level==="maximum";return qsSave({req_ema:!mx,req_mtf:!mx,min_confluence:mx?0:3})}));
+  }
+  // ---- trades
+  const ps=S.positions||[];
+  $("#dPos").innerHTML=`<div class="ph"><span style="font-size:20px">&#128188;</span>Open Trades (${ps.length})<span style="flex:1"></span><a href="#" id="vAll" style="font-size:13px;color:var(--accent)">View All &rarr;</a></div>`+(ps.length?`<div class="tw" style="max-height:190px"><table><thead><tr><th>#</th><th>Symbol</th><th>Type</th><th>Lots</th><th>Entry Price</th><th>SL</th><th>TP</th><th>Profit</th></tr></thead><tbody>${ps.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.symbol)}</td><td class="${p.side==="BUY"?"ok":"bad"}"><b>${esc(p.side)}</b></td><td>${p.volume}</td><td>${p.price_open}</td><td>${p.sl||"—"}</td><td>${p.tp||"—"}</td><td class="${p.profit<0?"bad":"ok"}">${p.profit>0?"+":""}${fmt(p.profit)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="mute">No open positions.</div>`);
+  const va=$("#vAll"); if(va)va.onclick=e=>{e.preventDefault();page="positions";LS.set("page",page);render()};
   if(Date.now()-dashLogAt>4000){dashLogAt=Date.now();dashLog()}
+}
+function drawDashScan(){ const el=$("#dScan"); if(!el||!S)return; const sc=S.scan||{};
+  const rows=[...dashScan].sort((a,b)=>((b.state==="ACCEPTED")-(a.state==="ACCEPTED"))||((b.trend?1:0)-(a.trend?1:0))).slice(0,6);
+  const tr=r=>{ if(r.state==="ACCEPTED"||r.state==="TRADED")return r.side==="SELL"?["Bearish","&#9660;","var(--bad)"]:["Bullish","&#9650;","var(--ok)"]; if(r.trend==="UP")return["Bullish","&#9650;","var(--ok)"]; if(r.trend==="DOWN")return["Bearish","&#9660;","var(--bad)"]; return["Waiting","&#8212;","var(--warn)"]};
+  el.innerHTML=`<div class="ph"><span style="font-size:20px">&#128202;</span>Market Scanner<span style="flex:1"></span><span style="color:#22c55e;font-size:20px" title="Updates automatically">&#10227;</span></div><div class="help" style="margin:-6px 0 8px 28px">${sc.symbols??0} markets ${sc.running?"scanning "+sc.progress+"/"+sc.total+"…":"scanned"}${sc.complete===false?" · partial":""}</div>
+   <div class="sc">${rows.length?rows.map(r=>{const [w,ic,col]=tr(r);const mm=/(\d+)\/(\d+)/.exec(r.score||"");return `<span class="dot" style="background:${col}"></span><b>${esc(r.symbol)}</b><span>${mm?mm[0]:"—"}</span><b style="color:${col}">${w} ${ic}</b>`}).join(""):'<span class="mute" style="grid-column:1/5">Waiting for the first scan…</span>'}</div>
+   <div class="help mt">${sc.accepted??0} accepted setups · score = optional checks passed / available</div>`;
 }
 function posTable(ps){ if(!ps||!ps.length)return `<div class="mute">No open positions.</div>`;
   return `<div class="tw"><table><thead><tr><th>Ticket</th><th>Symbol</th><th>Side</th><th>Vol</th><th>Open</th><th>SL</th><th>TP</th><th>Price</th><th>P/L</th></tr></thead><tbody>${ps.map(p=>`<tr><td>${p.ticket}</td><td>${esc(p.symbol)}</td><td>${p.side}</td><td>${p.volume}</td><td>${p.price_open}</td><td>${p.sl||"—"}</td><td>${p.tp||"—"}</td><td>${p.price_current}</td><td class="${p.profit<0?"bad":"ok"}">${fmt(p.profit)}</td></tr>`).join("")}</tbody></table></div>`}
@@ -299,7 +353,7 @@ function drawChart(sel,data){const d=data||chartData,cv=$(sel||"#chC");if(!d||!c
     if(k==="bid"){const lab=v.toFixed(d.digits),w=g.measureText(lab).width+8,yy=y(v);g.fillStyle=C.acc;g.fillRect(L+pw,yy-8,w,16);g.fillStyle="#04121f";g.textBaseline="middle";g.fillText(lab,L+pw+4,yy)}})}
   g.textBaseline="alphabetic";const t0=new Date(cs[0].t*1000),t1=new Date(cs[n-1].t*1000);g.fillStyle=C.mute;g.textBaseline="alphabetic";g.fillText(t0.toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}),L,H-4);const e=t1.toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});g.fillText(e,L+pw-g.measureText(e).width,H-4);
   const acc=(d.markers||[]).filter(m=>m.kind.endsWith("ACCEPTED")).length,rej=(d.markers||[]).filter(m=>m.kind.endsWith("REJECTED")).length,nov=(d.markers||[]).filter(m=>m.kind==="ENGULF_NO_VOLUME").length;
-  if(dash){const di=$("#dI");if(di)di.textContent=`${d.timeframe} · bid ${d.tick?d.tick.bid:"—"} / ask ${d.tick?d.tick.ask:"—"} · ${d.trade_mode} · live ~1 s`;const dl=$("#dLg");if(dl)dl.innerHTML=`<span style="color:${C.acc}">&#9632;</span> EMA fast <span style="color:${C.warn}">&#9632;</span> EMA slow <span style="color:${C.mute}">&#9632;</span> SMA <span style="color:#b57bee">&#9632;</span> EMA long · dashed = hourly pivots · <span class="ok">&#9650;</span> BUY / <span class="bad">&#9660;</span> SELL triangle: filled = accepted signal, outline = engulfing rejected by a check, small grey = volume rule failed · ${acc} accepted / ${rej} rejected setups in view · ADR ${d.adr==null?"n/a":d.adr.toFixed(d.digits)}`;cv.onmousemove=null;return}
+  if(dash){const lc=d.forming||d.candles[d.candles.length-1],pc=d.candles[d.candles.length-1],dt=$("#dTitle");if(dt)dt.textContent=d.symbol+"  "+d.timeframe;const di=$("#dI");if(di&&lc){const ch=lc.c-(d.forming?pc.c:(d.candles[d.candles.length-2]||pc).c),col=ch>=0?"var(--ok)":"var(--bad)",f=x=>Number(x).toFixed(d.digits);di.innerHTML=`<span style="color:${col}">O: ${f(lc.o)} &nbsp;H: ${f(lc.h)} &nbsp;L: ${f(lc.l)} &nbsp;C: ${f(lc.c)} &nbsp;${ch>=0?"+":""}${f(ch)}</span> <span class="mute">· bid ${d.tick?d.tick.bid:"—"} / ask ${d.tick?d.tick.ask:"—"} · live ~1 s</span>`}const dl=$("#dLg");if(dl)dl.innerHTML=`<span style="color:${C.acc}">&#9632;</span> EMA fast <span style="color:${C.warn}">&#9632;</span> EMA slow <span style="color:${C.mute}">&#9632;</span> SMA <span style="color:#b57bee">&#9632;</span> EMA long · dashed = hourly pivots · <span class="ok">&#9650;</span> BUY / <span class="bad">&#9660;</span> SELL triangle: filled = accepted signal, outline = engulfing rejected by a check, small grey = volume rule failed · ${acc} accepted / ${rej} rejected setups in view · ADR ${d.adr==null?"n/a":d.adr.toFixed(d.digits)}`;cv.onmousemove=null;return}
   $("#chI").textContent=`${d.symbol} · ${d.timeframe} · ${closedN} closed candles${d.forming?" + 1 forming":""} · bid ${d.tick?d.tick.bid:"—"} / ask ${d.tick?d.tick.ask:"—"} · ${d.trade_mode} · live ~1 s`;
   $("#chLg").innerHTML=`<span style="color:${C.acc}">&#9632;</span> EMA fast &nbsp;<span style="color:${C.warn}">&#9632;</span> EMA slow &nbsp;<span style="color:${C.mute}">&#9632;</span> SMA &nbsp;&nbsp;Dashed: hourly pivot P/R1/R2/S1/S2 &nbsp;&nbsp;The faded outlined candle on the right is the candle still forming: it is shown live like MT5, but signals are only evaluated after it closes. Triangles: filled = accepted setup, outline = engulfing but rejected by a check, grey = engulfing but volume rule failed. ${esc(d.note)}`;
   const last=(d.markers||[]).filter(m=>m.i===closedN-1)[0];
