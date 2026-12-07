@@ -48,7 +48,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--panel2);border:1
 .chk-line{display:flex;gap:8px;align-items:flex-start;margin:6px 0}svg.chart{width:100%;height:170px;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
 h2{margin:0 0 12px;font-size:18px}.split{display:grid;gap:12px;grid-template-columns:1fr 1fr}
 .dash{display:grid;gap:12px;grid-template-columns:repeat(12,1fr)}.dash>.card{padding:12px 14px}.sp3{grid-column:span 3}.sp4{grid-column:span 4}.sp5{grid-column:span 5}.sp6{grid-column:span 6}.sp8{grid-column:span 8}
-.ph{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:16px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0}
+.ph{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px;font-size:16px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0}
 .kv{display:grid;grid-template-columns:auto 1fr auto;gap:5px 14px;font-size:15px}.kv span:nth-child(odd){color:#c3cddd}.kv b{font-variant-numeric:tabular-nums}
 .badge{padding:1px 10px;border-radius:7px;font-size:12px;font-weight:700;background:#123a6b;border:1px solid #2f7de1;color:#cfe4ff}.badge.REAL{background:#5b1212;border-color:#ef4444;color:#fecaca}
 .atbtn{flex:1;min-width:110px;border:1px solid;border-radius:9px;padding:16px 8px;font-size:17px;font-weight:700;line-height:1.15;cursor:pointer;color:#fff;text-align:center;opacity:.55}
@@ -130,13 +130,19 @@ function pDashboard(){ $("#main").innerHTML=`<div id="dTop"></div>
   <div class="card sp3" id="dAcct"></div>
   <div class="card sp5" id="dCtrl"></div>
   <div class="card sp4" id="dScan"></div>
-  <div class="card sp8"><div class="ph" style="margin-bottom:4px"><span style="font-size:20px">&#129689;</span><b id="dTitle" style="font-size:17px"></b><span id="dI" style="font-size:13px"></span><span style="flex:1"></span><select id="dSym" style="max-width:170px"></select></div>
+  <div class="card sp8"><div class="ph" style="margin-bottom:4px"><span style="font-size:20px">&#129689;</span><b id="dTitle" style="font-size:17px"></b><span id="dI" style="font-size:13px"></span><span style="flex:1"></span><select id="dSym" style="max-width:170px"></select><button class="btn" id="mBuy" style="background:#16803c;border-color:#22c55e;color:#fff;font-weight:700">&#9650; BUY</button><button class="btn" id="mSell" style="background:#b42323;border-color:#ef4444;color:#fff;font-weight:700">&#9660; SELL</button></div>
    <canvas id="dC" style="width:100%;height:340px;display:block"></canvas><div class="help mt" id="dLg"></div></div>
   <div class="card sp4" id="dQuick"></div>
   <div class="card sp6" id="dPos"></div>
   <div class="card sp6" id="dLog"></div>
  </div><p class="note mt">Trading carries risk of loss. Nothing in this software is a promise or prediction of profit; every figure shown comes from your terminal or from a clearly labelled simulation.</p>`;
+  $("#mBuy").onclick=()=>manualTrade("BUY");$("#mSell").onclick=()=>manualTrade("SELL");
   dashStart(); drawDashboard(); }
+const manualTrade=guard(async side=>{ if(!dashSym){toast("Pick a symbol first",true);return} if(!S||!S.account){toast("Attach to MT5 first",true);return}
+  const fx=S.settings_exit_mode==="fixed_pips";
+  if(!confirm(`MANUAL ${side} ${dashSym}\n\nAccount: ${S.account.mode} ${S.account.login}\nSize: risk ${S.settings_risk_pct}% of equity (computed from the stop)\nStop loss: ${fx?S.settings_sl_pips+" pips (your setting)":"2 x ATR from entry"}\nTake profit: ${fx?S.settings_tp_pips+" pips (your setting)":S.settings_rr+"R"}\n\nThe same risk, spread and margin checks as automatic trades apply. You can lose money. Place this order now?`))return;
+  const r=await api("/api/manual_order",{body:{symbol:dashSym,side,confirm:true}});
+  toast(r.ok?`Manual ${side} ${dashSym}: ${r.outcome}`:`Manual ${side} not placed: ${r.reason||r.outcome}`,!r.ok); poll(); });
 let dashTimer=null,dashLive=null,dashData=null,dashBusy=false,dashLoadedAt=0,dashSym=LS.get("dashSym","");
 async function dashLoadChart(){ if(dashBusy||!dashSym)return; dashBusy=true;
   try{dashData=await api("/api/chart?symbol="+encodeURIComponent(dashSym)+"&bars=120");dashLoadedAt=Date.now();drawChart("#dC",dashData)}catch(e){const i=$("#dI");if(i)i.textContent="Chart unavailable: "+e.message}finally{dashBusy=false} }

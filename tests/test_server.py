@@ -190,3 +190,12 @@ def test_entry_level_state_flag(client):
     assert c.get("/api/state", headers=H).get_json()["settings_entry_level"] == "maximum"
     c.post("/api/settings", json={"req_ema": True, "req_mtf": True, "min_confluence": 3}, headers=H)
     assert c.get("/api/state", headers=H).get_json()["settings_entry_level"] == "standard"
+
+
+def test_manual_order_endpoint_requires_token_and_confirmation(client):
+    c, e, b = client
+    assert c.post("/api/manual_order", json={"symbol": "SIM_EURUSD", "side": "BUY", "confirm": True}).status_code == 401
+    assert c.post("/api/manual_order", json={"symbol": "SIM_EURUSD", "side": "BUY"}, headers=H).status_code == 400
+    c.post("/api/settings", json={"max_spread_pct_of_sl": 50}, headers=H)     # simulator spreads are wide vs its ATR
+    r = c.post("/api/manual_order", json={"symbol": "SIM_EURUSD", "side": "BUY", "confirm": True}, headers=H)
+    assert r.status_code == 200 and r.get_json()["ok"]

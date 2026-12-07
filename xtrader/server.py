@@ -112,6 +112,13 @@ def create_app(engine: Engine, token: str, port: int) -> Flask:
             return err("symbol is required")
         return jsonify(engine.chart_data(symbol, max(30, min(int(request.args.get("bars", 150)), 400))))
 
+    @app.post("/api/manual_order")
+    def manual_order():
+        j = request.get_json(silent=True) or {}
+        if j.get("confirm") is not True:
+            return err("Confirmation required")
+        return jsonify(engine.manual_order(str(j.get("symbol", "")), str(j.get("side", ""))))
+
     @app.get("/api/events")
     def events_feed():
         try:

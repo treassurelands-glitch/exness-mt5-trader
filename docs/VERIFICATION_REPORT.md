@@ -71,3 +71,8 @@ Tell me to revert any of these.
 - Header (logo, title, tagline, connection pill, Emergency Stop), icon sidebar, Account / Trading Controls (Auto Trade ON/OFF, Emergency Stop, risk, timeframe) / Market Scanner row, live chart with OHLC header, Quick Settings, Open Trades, Activity Log, bottom status bar. Dark theme.
 - Auto Trade ON = DEMO (or REAL with the typed confirmation on a real account); OFF = Analysis only. Volume filter shown as always on; news filter shown as unavailable; "Copy log" instead of "Clear Log".
 - Checked in a headless browser against the SIMULATOR only.
+
+## Manual BUY / SELL buttons (user-requested)
+- Dashboard chart header: BUY / SELL for the selected symbol, with a confirmation dialog. Goes through the same sizing, spread, margin, exposure, broker and emergency/halt gates as automatic trades; stop = 2 x ATR (or the user's fixed pips), TP per the user's mode. Audited as MANUAL.
+- DEMO/SIM accounts: allowed with Auto Trade OFF (never arms automatic trading). REAL accounts: only after REAL execution has been enabled with the typed confirmation.
+- Verified against the SIMULATOR only (simulator spreads exceed the default spread gate, so tests widen that allowance); not tested on a real terminal.

@@ -36,7 +36,7 @@ from .db import DB
 from .indicators import build_features
 from .risk import Gate
 from .secrets_store import Secrets
-from .strategy import Decision, evaluate_bar, plan_exit, plan_tp, trend_exit
+from .strategy import Decision, evaluate_bar, exit_rules_text, plan_exit, plan_tp, trend_exit
 
 REAL_PHRASE = "ENABLE REAL TRADING"
 EMERGENCY_WAIT_S = 20.0          # max time emergency_stop waits for an order already inside the critical section
@@ -604,12 +604,13 @@ class Engine:
             self._row(sp, state="TRADED" if outcome in ("FILLED", "PARTIAL") else "ACCEPTED", summary=d.summary + " | " + outcome)
 
     # ------------------------------------------------------------------ execution
-    def _execute(self, d: Decision, sp: SymbolSpec, acct: Account, bar_end_server: float, audit_id: int) -> str:
+    def _execute(self, d: Decision, sp: SymbolSpec, acct: Account, bar_end_server: float, audit_id: int, manual: bool = False) -> str:
         s = self.s
         gates: list[Gate] = []
         key = f"{sp.name}|{d.side}|{d.timeframe}|{d.bar_time}|{s.order_magic}"
 
         def fail(reason_gate: Gate = None, extra: Optional[dict] = None) -> str:
+            self._last_block = (reason_gate.name + ": " + reason_gate.detail) if reason_gate else "see audit"
             self.db.audit(sp.name, d.timeframe, d.bar_time, d.side, "ORDER", False,
                           "Not executed: " + (reason_gate.name + " - " + reason_gate.detail if reason_gate else "see gates"),
                           {"gates": [g.to_dict() for g in gates], "setup_audit_id": audit_id, "mode": self.mode, **(extra or {})})
@@ -619,12 +620,15 @@ class Engine:
             gates.append(g)
             return g.passed
 
-        if self.mode == "OFF":
+        if self.mode == "OFF" and not manual:
             return "ANALYSIS_ONLY"
         a = self.broker.account()
-        acct_ok = (a.login == self.armed_login) and ((self.mode == "REAL" and a.mode == "REAL") or (self.mode == "DEMO" and a.mode in ("DEMO", "SIM")))
+        if self.mode == "OFF":      # manual order while Auto Trade is OFF: allowed on DEMO/SIM accounts only; REAL needs REAL mode armed
+            acct_ok = a.mode in ("DEMO", "SIM")
+        else:
+            acct_ok = (a.login == self.armed_login) and ((self.mode == "REAL" and a.mode == "REAL") or (self.mode == "DEMO" and a.mode in ("DEMO", "SIM")))
         if not chk(Gate("account_mode", acct_ok, f"Armed {self.mode} on {self.armed_login}; connected {a.mode} {a.login}")):
-            self._drop_mode("account/mode mismatch at execution"); return fail(gates[-1])
+            self._drop_mode("account/mode mismatch at execution") if self.mode != "OFF" else None; return fail(gates[-1])
         if not chk(Gate("halts", not self.halts, "; ".join(self.halts.values()) or "none")): return fail(gates[-1])
         if not chk(Gate("connection", self.conn == "CONNECTED", self.conn)): return fail(gates[-1])
         term = self.broker.terminal_status()
@@ -682,7 +686,7 @@ class Engine:
         if not chk(Gate("broker_check", chk_res.ok, f"{chk_res.retcode} {chk_res.message}")): return fail(gates[-1])
         # ================= CRITICAL SECTION: final re-check + claim + send are one atomic step w.r.t. emergency_stop() =================
         with self.exec_lock:
-            final = self._final_recheck()
+            final = self._final_recheck(manual)
             gates.append(final)
             if not final.passed:
                 return fail(final)
@@ -694,12 +698,47 @@ class Engine:
             finally:
                 self._inflight.discard(key)
 
-    def _final_recheck(self) -> Gate:
+    def manual_order(self, symbol: str, side: str) -> dict:
+        """User-initiated market order from the dashboard. Goes through the same risk sizing, spread, margin, exposure and broker gates
+        as automatic trades. Allowed on DEMO/SIM accounts at any time; on REAL accounts only when REAL execution is already armed."""
+        side = side.upper()
+        if side not in ("BUY", "SELL"):
+            raise ModeError("Side must be BUY or SELL")
+        if self.conn != "CONNECTED" or self.account is None:
+            raise ModeError("Connect to a terminal first")
+        if self._emergency.is_set() or "emergency" in self.halts:
+            raise ModeError("Emergency stop is latched - reset it first")
+        sp = self.specs.get(symbol)
+        if sp is None:
+            raise ModeError(f"{symbol} is not in the scanned symbol list")
+        a = self.broker.account()
+        if self.mode == "OFF" and a.mode == "REAL":
+            raise ModeError("This is a REAL account. Enable REAL execution (typed confirmation) before placing manual orders on it.")
+        tf = TF_MINUTES[self.s.timeframe]
+        prim = self._closed(self.broker.rates(symbol, tf, max(self.s.atr_period * 3, 60)), tf)
+        from .indicators import atr as _atr
+        av = _atr(prim, self.s.atr_period).iloc[-1] if len(prim) > self.s.atr_period + 2 else None
+        if av is None or pd.isna(av) or av <= 0:
+            raise ModeError("Not enough price history to size a stop for this symbol")
+        tk = self.broker.tick(symbol)
+        ref = tk.ask if side == "BUY" else tk.bid
+        sl = ref - 2.0 * float(av) if side == "BUY" else ref + 2.0 * float(av)
+        stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(self.now_utc()))
+        d = Decision(symbol=symbol, timeframe=self.s.timeframe, bar_time="manual " + stamp, side=side, accepted=True,
+                     summary=f"Manual {side} from the dashboard", ref_price=ref, sl=sl, atr=float(av), risk_dist_ref=abs(ref - sl),
+                     invalidation="manual order", exit_rules=exit_rules_text(self.s), score="manual")
+        audit_id = self.db.audit(symbol, d.timeframe, d.bar_time, side, "MANUAL", True, d.summary, {"decision": d.to_dict(), "mode": self.mode})
+        self._last_block = ""
+        outcome = self._execute(d, sp, a, self.server_now(), audit_id, manual=True)
+        self.log("INFO", f"Manual {side} {symbol}: {outcome}" + (f" ({self._last_block})" if self._last_block else ""))
+        return {"outcome": outcome, "ok": outcome in ("FILLED", "PARTIAL"), "reason": self._last_block, "stop": "fixed pips" if self.s.exit_mode == "fixed_pips" else "2 x ATR"}
+
+    def _final_recheck(self, manual: bool = False) -> Gate:
         """Run INSIDE the critical section immediately before order_send(): everything that could have changed while the order
         was being prepared is re-read from the terminal, not trusted from earlier in the cycle."""
         if self._emergency.is_set() or "emergency" in self.halts:
             return Gate("final_recheck", False, "emergency stop is active - order not submitted")
-        if self.mode not in ("DEMO", "REAL"):
+        if self.mode not in ("DEMO", "REAL") and not manual:
             return Gate("final_recheck", False, f"execution mode is {self.mode} - order not submitted")
         try:
             if not self.broker.is_connected():
@@ -710,6 +749,12 @@ class Engine:
             self._update_risk(a)                        # refreshes daily-loss and drawdown halts from live data
         except Exception as e:
             return Gate("final_recheck", False, f"could not re-verify account state: {type(e).__name__}: {e}")
+        if self.mode == "OFF":
+            if a.mode not in ("DEMO", "SIM"):
+                return Gate("final_recheck", False, f"manual order with Auto Trade OFF is allowed on demo accounts only, not {a.mode}")
+            if self.conn != "CONNECTED" or self.halts:
+                return Gate("final_recheck", False, "not connected or a halt is active")
+            return Gate("final_recheck", True, f"manual order on {a.mode} account {a.login}: emergency clear, connected, no halts")
         if a.login != self.armed_login:
             self._drop_mode("account changed before order_send")
             return Gate("final_recheck", False, f"account login {a.login} differs from armed {self.armed_login}")
