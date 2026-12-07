@@ -182,3 +182,11 @@ def test_fixed_pip_mode_roundtrip_and_validation(client):
     assert (st["settings_exit_mode"], st["settings_sl_pips"], st["settings_tp_pips"]) == ("fixed_pips", 30, 45)
     assert c.post("/api/settings", json={"exit_mode": "anything"}, headers=H).status_code == 422
     assert c.post("/api/settings", json={"sl_pips": 0}, headers=H).status_code == 422
+
+
+def test_entry_level_state_flag(client):
+    c, e, b = client
+    c.post("/api/settings", json={"req_ema": False, "req_mtf": False, "min_confluence": 0}, headers=H)
+    assert c.get("/api/state", headers=H).get_json()["settings_entry_level"] == "maximum"
+    c.post("/api/settings", json={"req_ema": True, "req_mtf": True, "min_confluence": 3}, headers=H)
+    assert c.get("/api/state", headers=H).get_json()["settings_entry_level"] == "standard"

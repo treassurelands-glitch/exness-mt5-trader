@@ -60,3 +60,22 @@ def test_backtest_in_fixed_mode_uses_the_chosen_distances():
     assert res["n_trades"] > 0
     for tr in res["trades"]:
         assert abs(tr["entry"] - tr["sl"]) == pytest.approx(25 * 0.0001, abs=2e-5)
+
+
+def test_maximum_entry_level_accepts_setups_standard_rejects_and_keeps_stop_check():
+    from xtrader.backtest import prepare
+    from xtrader.strategy import evaluate_bar
+    np, synthetic_bars = _synth()
+    std = Settings()
+    mx = Settings(req_ema=False, req_mtf=False, min_confluence=0)
+    f = prepare(synthetic_bars(8000, seed=3), std)
+    acc_std = acc_mx = 0
+    for i in np.flatnonzero((f.bull_engulf | f.bear_engulf) & f.vol_ok):
+        ds, dm = evaluate_bar(f, int(i), std, "T", 5), evaluate_bar(f, int(i), mx, "T", 5)
+        acc_std += ds.accepted
+        acc_mx += dm.accepted
+        if dm.accepted:
+            assert [c for c in dm.checks if c.name == "stop"][0].passed      # stop-distance safety is never bypassed
+        if ds.accepted:
+            assert dm.accepted                                                # Maximum is a superset of Standard
+    assert acc_mx > acc_std

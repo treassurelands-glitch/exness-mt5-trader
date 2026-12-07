@@ -61,3 +61,8 @@ Tell me to revert any of these.
 - Setting `exit_mode` = `structure` (default, unchanged) or `fixed_pips` with `sl_pips` / `tp_pips`, chosen by the user; never changes on its own.
 - Safety unchanged: risk-based position sizing, broker stop validation, spread/drift/invalidation gates and the stop-distance ATR/ADR limits all still apply. A fixed stop outside those limits is REJECTED and explained, never silently clamped.
 - Verified with unit tests, a backtest run and a simulator browser check only; not tested on a real MT5 terminal.
+
+## "Maximum" entry level (user-chosen)
+- One-tap dashboard button: trend filters (EMA, higher-timeframe) become optional and min confluence is 0. Engulfing + higher volume + valid stop distance still required. Standard restores the defaults.
+- Not weakened: risk-based sizing, stop-distance limits, broker stop validation, spread/drift/age gates, daily-loss/drawdown limits, Emergency Stop, REAL typed confirmation.
+- More entries means more losing trades as well; no profitability claim. Order fills still untested on a real terminal.
