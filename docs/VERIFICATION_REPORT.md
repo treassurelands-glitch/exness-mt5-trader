@@ -82,3 +82,11 @@ Tell me to revert any of these.
 - Hedge protective levels mirror the trade: stop = the trade's take-profit, target = the trade's stop-loss. An orphan hedge (its trade is gone) is closed.
 - Honest limits: a 1:1 hedge freezes the loss rather than removing it, so the basket target is normally reached only after the hedge's trailing stop has banked profit or with a partial (<1.0) hedge. Commission at exit is not yet known when the basket is evaluated. Basket target is in account currency (no pip-based target).
 - Verified with simulator unit tests (14) only; not tested on a real hedging account.
+
+## Multiple simultaneous trades
+- New settings (Settings → Risk, all persisted; old settings files upgrade with safe defaults): Max trades per symbol 1-50, Allow multiple entries (default OFF), Minimum seconds between AUTO entries on a symbol (default 45, applies when multiple entries are ON), Max AUTO / MANUAL / HEDGE trades. Max open trades (total) stays 1-100.
+- Orders are stamped by category: AUTO (XT), MANUAL (XM), HEDGE (XH). Positions of other magic numbers count only toward the total. Hedges count toward total/margin/exposure but not toward the AUTO or per-symbol entry limits.
+- Every extra trade is sized on its own from current equity and passes margin, spread, currency-exposure, aggregate-risk (max total open risk), daily-loss halt and duplicate-signal checks. Daily loss is enforced as a lock once reached (realised + floating); it is not pre-projected across trades that are still open.
+- Hedging: one hedge per original, tracked independently; never a hedge of a hedge; restart-safe (hedged parents and signal keys are stored in the database). A hedge cycle bug found by these tests (stale position count allowing 2 hedges past a limit of 1) was fixed.
+- No 45-second restriction existed in this code base; the interval is a new, configurable setting.
+- Tested with the simulator/mocked broker only (258 tests). No Exness DEMO integration test was run from here; run tools/demo_verify.py on the PC against a DEMO account. REAL was never enabled.

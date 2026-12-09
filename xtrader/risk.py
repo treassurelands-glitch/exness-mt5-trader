@@ -175,12 +175,31 @@ def open_risk_money(positions: list[Position], specs: dict[str, SymbolSpec]) -> 
     return tot
 
 
+def position_category(p, magic: Optional[int] = None) -> str:
+    """AUTO / MANUAL / HEDGE from the order comment this app stamps on every order (XT.. / XM.. / XH..).
+    Positions with another magic number (placed by hand in the terminal or by other robots) are OTHER: they count toward the total only."""
+    if magic is not None and p.magic != magic:
+        return "OTHER"
+    c = getattr(p, "comment", "") or ""
+    return "HEDGE" if c.startswith("XH") else ("MANUAL" if c.startswith("XM") else "AUTO")
+
+
 def exposure_gates(s: Settings, symbol: str, side: str, spec: SymbolSpec, new_risk_money: float, capital: float,
-                   positions: list[Position], specs: dict[str, SymbolSpec]) -> list[Gate]:
+                   positions: list[Position], specs: dict[str, SymbolSpec], category: str = "AUTO",
+                   now_server: Optional[float] = None, last_entry: Optional[float] = None) -> list[Gate]:
     g = []
-    g.append(Gate("max_positions", len(positions) < s.max_open_positions, f"{len(positions)} open (max {s.max_open_positions})"))
-    same = [p for p in positions if p.symbol == symbol]
-    g.append(Gate("per_symbol", len(same) < s.max_positions_per_symbol, f"{len(same)} open on {symbol} (max {s.max_positions_per_symbol})"))
+    g.append(Gate("max_positions", len(positions) < s.max_open_positions, f"{len(positions)} open incl. hedges (max {s.max_open_positions})"))
+    cat_limit = s.max_manual_positions if category == "MANUAL" else s.max_auto_positions
+    n_cat = sum(1 for p in positions if position_category(p, s.order_magic) == category)
+    g.append(Gate("category_limit", n_cat < cat_limit, f"{n_cat} {category} open (max {cat_limit})"))
+    same = [p for p in positions if p.symbol == symbol and position_category(p, s.order_magic) != "HEDGE"]
+    if category == "AUTO" and not s.allow_multiple_entries:
+        g.append(Gate("per_symbol", len(same) < 1, f"{len(same)} open on {symbol} (Allow multiple entries is OFF: max 1)"))
+    else:
+        g.append(Gate("per_symbol", len(same) < s.max_positions_per_symbol, f"{len(same)} open on {symbol} (max {s.max_positions_per_symbol})"))
+    if category == "AUTO" and s.allow_multiple_entries and last_entry is not None and now_server is not None and s.min_entry_interval_s > 0:
+        wait = s.min_entry_interval_s - (now_server - last_entry)
+        g.append(Gate("entry_interval", wait <= 0, f"last AUTO entry on {symbol} was {now_server - last_entry:.0f} s ago (min {s.min_entry_interval_s} s)"))
     legs = {}
     for p in positions:
         sp = specs.get(p.symbol)

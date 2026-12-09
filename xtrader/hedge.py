@@ -160,6 +160,14 @@ def run(engine, acct) -> None:
 def _open_hedge(engine, acct, par, sp, tk, done) -> str:
     """Returns '' when a hedge was sent, otherwise the reason it was not."""
     s = engine.s
+    allp = engine.positions
+    if len(allp) >= s.max_open_positions:
+        return f"total open trades limit reached ({len(allp)}/{s.max_open_positions})"
+    n_h = sum(1 for p in allp if p.magic == s.order_magic and is_hedge(p))
+    if n_h >= s.max_hedge_positions:
+        return f"hedge limit reached ({n_h}/{s.max_hedge_positions})"
+    if is_hedge(par):
+        return "never hedge a hedge"
     if acct.margin_mode != "HEDGING":
         return f"account is in {acct.margin_mode} mode; an opposite order would close the trade instead of hedging it"
     if sp.trade_mode not in ("FULL",):
@@ -201,6 +209,10 @@ def _open_hedge(engine, acct, par, sp, tk, done) -> str:
             res = engine._reconcile(req, t_send, "hedge order returned PLACED without confirmed execution")
         sent = res.ok and res.status in ("FILLED", "PARTIAL")
         if sent:
+            try:
+                engine.positions = engine.broker.positions()          # later checks in this same cycle must see the new hedge
+            except Exception:
+                pass
             done.add(par.ticket)
             engine.db.kv_set("hedged_parents", sorted(done)[-500:])       # never hedge the same trade twice, even after restart
         engine.db.audit(par.symbol, s.timeframe, "", side, "HEDGE", sent,

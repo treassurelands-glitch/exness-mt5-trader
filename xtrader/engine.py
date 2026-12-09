@@ -58,6 +58,7 @@ class Engine:
         self.mode = "OFF"
         self.armed_login: Optional[int] = None
         self._hedge_last_log: dict = {}
+        self._last_entry: dict = {}                 # symbol -> server time of the last AUTO entry sent
         self.halts: dict[str, str] = {}
         self.conn = "DISCONNECTED"
         self.conn_params: dict = {}
@@ -656,7 +657,11 @@ class Engine:
         if not chk(risk.drift_gate(s, d.side, tk, d.ref_price, d.risk_dist_ref)): return fail(gates[-1])
         if not chk(risk.spread_gate(s, sp, tk, risk_dist)): return fail(gates[-1])
         capital = a.equity if s.risk_basis == "equity" else a.balance
-        for g in risk.exposure_gates(s, sp.name, d.side, sp, capital * s.risk_pct / 100, capital, positions, self.specs):
+        category = "MANUAL" if manual else "AUTO"
+        auto_times = [p.time for p in positions if p.symbol == sp.name and risk.position_category(p, s.order_magic) == "AUTO"]
+        last_entry = max([self._last_entry.get(sp.name, 0.0)] + auto_times) or None
+        for g in risk.exposure_gates(s, sp.name, d.side, sp, capital * s.risk_pct / 100, capital, positions, self.specs,
+                                     category, self.server_now(), last_entry):
             if not chk(g): return fail(g)
         # ---- optional AI: may only veto; risk layer still runs afterwards
         if s.ai_enabled:
@@ -680,10 +685,10 @@ class Engine:
         vol, gs = risk.size_position(s, capital, sp, entry, sl)
         if not chk(gs): return fail(gs)
         loss = risk.loss_per_lot(sp, abs(entry - sl)) * vol
-        for g in risk.exposure_gates(s, sp.name, d.side, sp, loss, capital, positions, self.specs)[-1:]:
+        for g in risk.exposure_gates(s, sp.name, d.side, sp, loss, capital, positions, self.specs, category)[-1:]:
             if not chk(g): return fail(g)
         if not chk(risk.margin_gate(s, a, self.broker.calc_margin(d.side, sp.name, vol, entry))): return fail(gates[-1])
-        req = OrderRequest(sp.name, d.side, vol, entry, sl, tp, s.max_slippage_points, s.order_magic, "XT" + hashlib.sha1(key.encode()).hexdigest()[:10])
+        req = OrderRequest(sp.name, d.side, vol, entry, sl, tp, s.max_slippage_points, s.order_magic, ("XM" if manual else "XT") + hashlib.sha1(key.encode()).hexdigest()[:10])
         chk_res = self.broker.check_order(req)
         if not chk(Gate("broker_check", chk_res.ok, f"{chk_res.retcode} {chk_res.message}")): return fail(gates[-1])
         # ================= CRITICAL SECTION: final re-check + claim + send are one atomic step w.r.t. emergency_stop() =================
@@ -696,7 +701,10 @@ class Engine:
                 gates.append(Gate("duplicate_signal", False, "claimed by another path")); return fail(gates[-1])
             self._inflight.add(key)
             try:
-                return self._submit(req, d, sp, sl, tp, loss, key, a, gates, audit_id, fail)
+                outcome = self._submit(req, d, sp, sl, tp, loss, key, a, gates, audit_id, fail)
+                if outcome in ("FILLED", "PARTIAL") and not manual:
+                    self._last_entry[sp.name] = self.server_now()
+                return outcome
             finally:
                 self._inflight.discard(key)
 
@@ -979,7 +987,7 @@ class Engine:
     def snapshot(self) -> dict:
         a = self.account
         return {"mode": self.mode_info(), "connection": self.conn, "broker": self.broker.kind, "account": a.to_dict() if a else None,
-                "halts": self.halts, "risk": self.risk_view, "settings_risk_pct": self.s.risk_pct, "settings_rr": self.s.rr, "settings_hedge": self.s.hedge_enabled, "settings_include_symbols": self.s.include_symbols, "settings_req_trend": bool(self.s.req_ema and self.s.req_mtf), "settings_entry_level": ("maximum" if (not self.s.req_ema and not self.s.req_mtf and self.s.min_confluence == 0) else "standard"), "settings_exit_mode": self.s.exit_mode, "settings_sl_pips": self.s.sl_pips, "settings_tp_pips": self.s.tp_pips, "settings_max_open": self.s.max_open_positions, "settings_daily_loss": self.s.max_daily_loss_pct, "settings_tf": self.s.timeframe,
+                "halts": self.halts, "risk": self.risk_view, "settings_risk_pct": self.s.risk_pct, "settings_rr": self.s.rr, "settings_per_symbol": self.s.max_positions_per_symbol, "settings_multi": self.s.allow_multiple_entries, "settings_hedge": self.s.hedge_enabled, "settings_include_symbols": self.s.include_symbols, "settings_req_trend": bool(self.s.req_ema and self.s.req_mtf), "settings_entry_level": ("maximum" if (not self.s.req_ema and not self.s.req_mtf and self.s.min_confluence == 0) else "standard"), "settings_exit_mode": self.s.exit_mode, "settings_sl_pips": self.s.sl_pips, "settings_tp_pips": self.s.tp_pips, "settings_max_open": self.s.max_open_positions, "settings_daily_loss": self.s.max_daily_loss_pct, "settings_tf": self.s.timeframe,
                 "scan": {"symbols": len(self.scanner), "accepted": sum(1 for r in self.scanner.values() if r.get("state") in ("ACCEPTED", "TRADED")),
                          "last_cycle_ms": round(self.last_cycle_ms), "last_cycle_at": self.last_cycle_at, "running": self.scan["running"],
                          "duration_s": self.scan["duration_s"], "progress": self.scan["progress"], "total": self.scan["total"],

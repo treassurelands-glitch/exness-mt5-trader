@@ -207,3 +207,12 @@ def test_hedge_settings_validated_and_exposed(client):
     assert c.post("/api/settings", json={"hedge_trigger_mode": "bogus"}, headers=H).status_code == 422
     assert c.post("/api/settings", json={"hedge_enabled": True, "hedge_ratio": 0.5, "hedge_trail_pips": 12}, headers=H).status_code == 200
     assert c.get("/api/state", headers=H).get_json()["settings_hedge"] is True
+
+
+def test_multi_trade_settings_roundtrip_and_ranges(client):
+    c, e, b = client
+    assert c.post("/api/settings", json={"max_positions_per_symbol": 51}, headers=H).status_code == 422
+    assert c.post("/api/settings", json={"max_positions_per_symbol": 12, "allow_multiple_entries": True, "max_auto_positions": 8,
+                                         "max_manual_positions": 4, "max_hedge_positions": 3, "min_entry_interval_s": 10}, headers=H).status_code == 200
+    st = c.get("/api/state", headers=H).get_json()
+    assert st["settings_per_symbol"] == 12 and st["settings_multi"] is True
