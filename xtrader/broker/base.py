@@ -65,6 +65,7 @@ class Account:
     expert_allowed: bool      # account allows automated trading
     name: str = ""
     company: str = ""
+    margin_mode: str = "HEDGING"      # NETTING / EXCHANGE / HEDGING
 
     def to_dict(self):
         return asdict(self)

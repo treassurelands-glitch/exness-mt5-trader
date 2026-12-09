@@ -76,3 +76,9 @@ Tell me to revert any of these.
 - Dashboard chart header: BUY / SELL for the selected symbol, with a confirmation dialog. Goes through the same sizing, spread, margin, exposure, broker and emergency/halt gates as automatic trades; stop = 2 x ATR (or the user's fixed pips), TP per the user's mode. Audited as MANUAL.
 - DEMO/SIM accounts: allowed with Auto Trade OFF (never arms automatic trading). REAL accounts: only after REAL execution has been enabled with the typed confirmation.
 - Verified against the SIMULATOR only (simulator spreads exceed the default spread gate, so tests widen that allowance); not tested on a real terminal.
+
+## Controlled hedging (user-requested, OFF by default)
+- Settings → Hedging (and a checkbox in Quick Settings). Rules: only this bot's own trades; trigger = floating loss of N pips or x ATR; ONE opposite hedge per trade, remembered in the database (never re-opened, never an infinite loop); hedge size = initial x ratio (ratio capped at 1.0, no multipliers); no hedge above the spread limit or on a NETTING/EXCHANGE account; basket exit on combined net profit incl. swap and commission; trailing stop on the hedge; emergency equity stop (% of balance) that triggers the normal Emergency Stop.
+- Hedge protective levels mirror the trade: stop = the trade's take-profit, target = the trade's stop-loss. An orphan hedge (its trade is gone) is closed.
+- Honest limits: a 1:1 hedge freezes the loss rather than removing it, so the basket target is normally reached only after the hedge's trailing stop has banked profit or with a partial (<1.0) hedge. Commission at exit is not yet known when the basket is evaluated. Basket target is in account currency (no pip-based target).
+- Verified with simulator unit tests (14) only; not tested on a real hedging account.

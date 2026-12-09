@@ -36,6 +36,7 @@ from .db import DB
 from .indicators import build_features
 from .risk import Gate
 from .secrets_store import Secrets
+from . import hedge
 from .strategy import Decision, evaluate_bar, exit_rules_text, plan_exit, plan_tp, trend_exit
 
 REAL_PHRASE = "ENABLE REAL TRADING"
@@ -56,6 +57,7 @@ class Engine:
         self._late_closed: list[int] = []          # positions closed by an order path that filled during an active emergency
         self.mode = "OFF"
         self.armed_login: Optional[int] = None
+        self._hedge_last_log: dict = {}
         self.halts: dict[str, str] = {}
         self.conn = "DISCONNECTED"
         self.conn_params: dict = {}
@@ -866,7 +868,11 @@ class Engine:
         if self.conn != "CONNECTED":
             return
         tfm = TF_MINUTES[s.timeframe]
-        for p in [p for p in self.positions if p.magic == s.order_magic]:
+        try:
+            hedge.run(self, acct)
+        except Exception as e:                                  # hedging must never break normal management
+            self.log("ERROR", f"Hedge module error: {type(e).__name__}: {e}")
+        for p in [p for p in self.positions if p.magic == s.order_magic and not hedge.is_hedge(p)]:
             sp = self.specs.get(p.symbol)
             tk = self.broker.tick(p.symbol)
             if not sp or not tk:
@@ -973,7 +979,7 @@ class Engine:
     def snapshot(self) -> dict:
         a = self.account
         return {"mode": self.mode_info(), "connection": self.conn, "broker": self.broker.kind, "account": a.to_dict() if a else None,
-                "halts": self.halts, "risk": self.risk_view, "settings_risk_pct": self.s.risk_pct, "settings_rr": self.s.rr, "settings_include_symbols": self.s.include_symbols, "settings_req_trend": bool(self.s.req_ema and self.s.req_mtf), "settings_entry_level": ("maximum" if (not self.s.req_ema and not self.s.req_mtf and self.s.min_confluence == 0) else "standard"), "settings_exit_mode": self.s.exit_mode, "settings_sl_pips": self.s.sl_pips, "settings_tp_pips": self.s.tp_pips, "settings_max_open": self.s.max_open_positions, "settings_daily_loss": self.s.max_daily_loss_pct, "settings_tf": self.s.timeframe,
+                "halts": self.halts, "risk": self.risk_view, "settings_risk_pct": self.s.risk_pct, "settings_rr": self.s.rr, "settings_hedge": self.s.hedge_enabled, "settings_include_symbols": self.s.include_symbols, "settings_req_trend": bool(self.s.req_ema and self.s.req_mtf), "settings_entry_level": ("maximum" if (not self.s.req_ema and not self.s.req_mtf and self.s.min_confluence == 0) else "standard"), "settings_exit_mode": self.s.exit_mode, "settings_sl_pips": self.s.sl_pips, "settings_tp_pips": self.s.tp_pips, "settings_max_open": self.s.max_open_positions, "settings_daily_loss": self.s.max_daily_loss_pct, "settings_tf": self.s.timeframe,
                 "scan": {"symbols": len(self.scanner), "accepted": sum(1 for r in self.scanner.values() if r.get("state") in ("ACCEPTED", "TRADED")),
                          "last_cycle_ms": round(self.last_cycle_ms), "last_cycle_at": self.last_cycle_at, "running": self.scan["running"],
                          "duration_s": self.scan["duration_s"], "progress": self.scan["progress"], "total": self.scan["total"],

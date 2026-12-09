@@ -199,3 +199,11 @@ def test_manual_order_endpoint_requires_token_and_confirmation(client):
     c.post("/api/settings", json={"max_spread_pct_of_sl": 50}, headers=H)     # simulator spreads are wide vs its ATR
     r = c.post("/api/manual_order", json={"symbol": "SIM_EURUSD", "side": "BUY", "confirm": True}, headers=H)
     assert r.status_code == 200 and r.get_json()["ok"]
+
+
+def test_hedge_settings_validated_and_exposed(client):
+    c, e, b = client
+    assert c.post("/api/settings", json={"hedge_ratio": 2.0}, headers=H).status_code == 422
+    assert c.post("/api/settings", json={"hedge_trigger_mode": "bogus"}, headers=H).status_code == 422
+    assert c.post("/api/settings", json={"hedge_enabled": True, "hedge_ratio": 0.5, "hedge_trail_pips": 12}, headers=H).status_code == 200
+    assert c.get("/api/state", headers=H).get_json()["settings_hedge"] is True

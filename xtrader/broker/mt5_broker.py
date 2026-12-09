@@ -203,7 +203,8 @@ class MT5Broker(Broker):
                 raise BrokerError(f"account_info failed: {self._m().last_error()}")
             return Account(login=a.login, server=a.server, currency=a.currency, mode=ACC_MODES.get(a.trade_mode, "UNKNOWN"), balance=a.balance,
                            equity=a.equity, margin=a.margin, free_margin=a.margin_free, margin_level=a.margin_level, leverage=a.leverage,
-                           trade_allowed=bool(a.trade_allowed), expert_allowed=bool(a.trade_expert), name=a.name, company=a.company)
+                           trade_allowed=bool(a.trade_allowed), expert_allowed=bool(a.trade_expert), name=a.name, company=a.company,
+                           margin_mode={0: "NETTING", 1: "EXCHANGE", 2: "HEDGING"}.get(getattr(a, "margin_mode", 2), "HEDGING"))
 
     def positions(self):
         with self._lock:
