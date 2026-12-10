@@ -97,3 +97,9 @@ Tell me to revert any of these.
 - On trigger: state saved first (survives restart), trading latched (autonomous, manual, hedge), mode OFF, then EVERY position and pending order on the connected account (MANUAL, AUTO, HEDGE and positions placed by hand in the terminal) is closed and re-read from MT5. "Closed" is only reported after MT5 confirms; otherwise the lock stays and closing is retried each cycle (also after a reconnect or restart).
 - Reset: typed ACKNOWLEDGE, only after MT5 confirms the account is flat, then the user chooses a new baseline from current equity or switches that protection off. Trading stays OFF; the old Emergency reset cannot bypass it. A different account never reuses an old baseline.
 - Tested with mocked MT5 (simulator) only: fixed and % targets, balance vs equity, multiple trades, hedges, loss protection, disconnect during closing, close failures with retry, restart after activation and mid-closing, reset, duplicate-execution prevention, orders blocked while locked (280 tests). No Exness DEMO integration run from here; REAL never enabled.
+
+## Lag, order acceptance and fit-to-window (latest)
+- All native `confirm()`/`prompt()` pop-ups replaced with in-app dialogs (suspected cause of buttons doing nothing inside the desktop window). Checked in a browser against the SIMULATOR only: Auto Trade ON opens the in-app dialog. NOT verified inside the real WebView2 window or on a real MT5/Exness DEMO.
+- Dashboard fits a 1200x800 window (also 1000x650) with no page scroll; falls back to scrolling on very small windows. Window default is now 1200x800.
+- Speed: unchanged panels are not re-rendered, polling pauses while the window is hidden and never overlaps, server caches state (0.4 s) and live chart (0.5 s); the cache is cleared on every write. Not profiled on a real terminal.
+- Full suite: 280 passed.

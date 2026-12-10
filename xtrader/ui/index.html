@@ -65,18 +65,40 @@ h2{margin:0 0 12px;font-size:18px}.split{display:grid;gap:12px;grid-template-col
 @media (max-width:860px){.shell{grid-template-columns:1fr}nav{flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid var(--line)}nav button{white-space:nowrap;flex:0 0 auto;border-left:0}.split{grid-template-columns:1fr}main{padding:12px 16px}}
 body,.card,table,td,th,p,div{-webkit-user-select:text;user-select:text}
 .btn,button{-webkit-user-select:none;user-select:none}
+
+/* ---- single-screen fit: the dashboard fills the window exactly, nothing scrolls (panels scroll inside themselves) ---- */
+html,body{height:100%}body{display:flex;flex-direction:column;overflow:hidden}
+#banner{flex:none;position:relative;padding:5px 14px;gap:10px}.btitle{font-size:22px}.btag{font-size:12.5px}
+#guardBar{flex:none}.shell{flex:1 1 auto;min-height:0;height:auto}#foot{flex:none;position:relative;padding:4px 14px;font-size:12.5px;gap:18px}
+nav{padding:6px 4px;gap:2px}nav button{padding:7px 2px;font-size:11.5px}nav button .ic{font-size:19px}
+main#main{overflow:auto;min-height:0}
+main#main.fit{display:flex;flex-direction:column;overflow:hidden;padding:8px}
+main#main.fit #dTop{flex:none}main#main.fit #dTop:empty{display:none}
+.dash{font-size:13px;gap:8px}.dash.fit{flex:1 1 auto;min-height:0;grid-template-rows:auto minmax(0,1fr) minmax(120px,26%)}
+.dash.fit>.card{padding:8px 11px;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.dash.fit .ph{font-size:14.5px;margin-bottom:6px}.dash .kv{font-size:13px;gap:3px 10px}
+.dash .atbtn{padding:9px 6px;font-size:14.5px;min-width:90px}.dash .bigem{margin-top:6px;padding:8px;font-size:14px}
+.dash .fr{gap:5px 8px}.dash .fr label{font-size:12.5px}.dash select,.dash input{padding:4px 7px;font-size:13px}
+.dash .sc{font-size:13.5px;gap:4px 10px}.dash .cb{margin:4px 0;font-size:13px}.dash .cb input{width:16px;height:16px}
+.dash .scroll{flex:1 1 auto;min-height:0;overflow:auto}
+.dash .chartbox{flex:1 1 auto;min-height:0;position:relative}.dash .chartbox canvas{position:absolute;inset:0;width:100%;height:100%}
+.dash .logbox{max-height:none;flex:1 1 auto;min-height:0;overflow:auto;margin-top:2px}
+.dash table{font-size:12.5px}.dash th,.dash td{padding:3px 6px}
+.dash .qmore{display:none}.dash .qmore.open{display:block}
+@media (max-width:1180px),(max-height:700px){main#main.fit{overflow:auto}.dash.fit{height:auto;flex:none;grid-template-rows:none}.dash .chartbox{min-height:260px}.dash.fit>.card{overflow:visible}}
 </style>
 </head>
 <body>
 <div id="banner" class="OFF"><div class="bbrand"><svg width="46" height="46" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#0f2f5c"/><path d="M6 23l7-8 4 4 9-11" fill="none" stroke="#ffd028" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg><div><div class="btitle">MT5 Trader</div><div class="btag">Smart &bull; Automatic &bull; Disciplined</div></div></div><span class="modepill" id="bMode">CONNECTING…</span><span class="sub" id="bSub" style="font-size:12.5px;color:#aab6c9"></span><span class="sp"></span><span class="pill" id="bConn">—</span><button class="btn" id="emerg" title="Close this app's positions and halt trading">&#9632; EMERGENCY STOP</button></div>
-<div id="guardBar"></div>
+<div id="guardBar" data-nodiff="1"></div>
 <div class="shell">
 <nav id="nav"></nav>
 <main id="main"></main>
 </div>
 
-<div id="foot"></div>
+<div id="foot" data-nodiff="1"></div>
 <dialog id="dlg"><div id="dlgBody"></div></dialog>
+<dialog id="dlg2"></dialog>
 
 <script>
 const TOKEN="__XT_TOKEN__";
@@ -92,7 +114,22 @@ async function api(path,opt={}){
   return j;
 }
 const toast=(m,bad)=>{const d=document.createElement("div");d.textContent=m;d.style.cssText=`position:fixed;right:16px;bottom:16px;z-index:99;padding:10px 14px;border-radius:8px;color:#fff;background:${bad?"#c62828":"#1e7e4a"};max-width:80vw`;document.body.append(d);setTimeout(()=>d.remove(),bad?7000:3000)};
+(()=>{const d=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');Object.defineProperty(Element.prototype,'innerHTML',{get:d.get,configurable:true,set(v){if(this.dataset&&this.dataset.nodiff&&this.__ih===v)return;this.__ih=v;d.set.call(this,v)}})})();
+const invalidate=()=>document.querySelectorAll('[data-nodiff]').forEach(e=>{e.__ih=null});
 const guard=fn=>async(...a)=>{try{return await fn(...a)}catch(e){toast(e.message,true)}};
+/* In-app dialogs. The window's native confirm()/prompt() can be suppressed inside the desktop shell, which silently cancelled every
+   action that used them (Auto Trade ON, manual BUY/SELL, Emergency Stop...). These always show and always return. */
+function askDialog({title,body,input,buttons}){ return new Promise(res=>{ const d=$("#dlg2");
+  d.innerHTML=`<h3 style="margin:0 0 8px;font-size:16px;text-transform:none;letter-spacing:0;color:var(--text)">${title}</h3><div style="font-size:14px;line-height:1.5">${body}</div>${input?`<input id="dlg2in" placeholder="${esc(input)}" autocomplete="off" style="margin-top:10px">`:""}<div class="row mt" style="justify-content:flex-end">${buttons.map((b,i)=>`<button class="btn ${b.cls||""}" data-i="${i}">${b.label}</button>`).join("")}</div>`;
+  let done=false; const fin=v=>{if(done)return;done=true;try{d.close()}catch(e){}res(v)};
+  d.querySelectorAll("button[data-i]").forEach(b=>b.onclick=()=>{const bt=buttons[+b.dataset.i];fin({value:bt.value,text:input?$("#dlg2in").value:""})});
+  d.oncancel=e=>{e.preventDefault();fin(null)}; d.onclose=()=>fin(null);
+  try{d.showModal()}catch(e){d.setAttribute("open","")}
+  const f=input?$("#dlg2in"):d.querySelector("button[data-i]:last-child"); if(f)f.focus(); }) }
+const nl=s=>esc(s).replace(/\n/g,"<br>");
+const askConfirm=(title,msg,ok="Confirm",cls="primary")=>askDialog({title:esc(title),body:nl(msg),buttons:[{label:"Cancel",value:false},{label:esc(ok),value:true,cls}]}).then(r=>!!(r&&r.value));
+const askText=(title,msg,ph,ok="Confirm",cls="primary")=>askDialog({title:esc(title),body:nl(msg),input:ph,buttons:[{label:"Cancel",value:false},{label:esc(ok),value:true,cls}]}).then(r=>r&&r.value?r.text:null);
+
 
 const LS={get(k,d){try{return localStorage.getItem("xt."+k)||d}catch(e){return d}},set(k,v){try{localStorage.setItem("xt."+k,v)}catch(e){}}};
 let S=null, page=LS.get("page","dashboard"), settingsCache=null;
@@ -112,49 +149,46 @@ function banner(){
   const on=!!a; const bc=$("#bConn"); bc.className="pill"+(on?" on":""); bc.textContent=on?(a.mode==="SIM"?"\u25CF Simulator (not MT5)":"\u25CF Connected to MT5"):"\u25CB Not connected";
   const gb=$("#guardBar"),L=S.guard&&S.guard.lock;
   if(L){const goal=L.kind==="goal";gb.innerHTML=`<div class="gbar ${goal?"goal":"loss"}"><div><b style="font-size:20px">${goal?"&#127919; EQUITY TARGET REACHED":"&#9940; EQUITY LOSS PROTECTION TRIGGERED"}</b><br>Equity ${fmt(L.equity)} ${esc(L.currency)} vs threshold ${fmt(L.threshold)} · ${new Date(L.at*1000).toLocaleString()}<br>${L.verified?"&#9989; MT5 confirms every position and pending order is closed.":"&#9888;&#65039; Closing is NOT yet confirmed by MT5 - retrying automatically (attempt "+L.attempts+"). "+((L.last_report&&L.last_report.errors&&L.last_report.errors[0])||"")}<br><span class="help">Trading is locked: no automatic, manual or hedge orders.</span></div><div class="row"><button class="btn primary" id="gReset" ${L.verified?"":"disabled"}>Acknowledge &amp; reset…</button></div></div>`;
-    const gr=$("#gReset");if(gr)gr.onclick=guard(async()=>{const t=prompt("Type ACKNOWLEDGE to confirm you have seen this. Trading stays OFF afterwards.\n\nThen choose what happens next on the following prompt.");if(t===null)return;
-      const act=confirm("OK = start a NEW goal/protection from the current equity (recommended).\nCancel = switch this protection OFF instead.")?"recapture":"disable";
-      await api("/api/equity_guard/reset",{body:{confirm:t,action:act}});toast("Kill-switch reset. Trading is OFF until you enable it.");poll()})}
+    const gr=$("#gReset");if(gr)gr.onclick=guard(async()=>{const r=await askDialog({title:"Acknowledge and reset the kill-switch",body:nl("Type ACKNOWLEDGE to confirm you have seen this. Trading stays OFF afterwards.\n\nThen choose what happens next:"),input:"ACKNOWLEDGE",buttons:[{label:"Cancel",value:null},{label:"Start a NEW goal from current equity",value:"recapture",cls:"primary"},{label:"Switch this protection OFF",value:"disable"}]});
+      if(!r||!r.value)return; await api("/api/equity_guard/reset",{body:{confirm:r.text,action:r.value}});toast("Kill-switch reset. Trading is OFF until you enable it.");poll()})}
   else gb.innerHTML="";
   const sc=S.scan||{};
   $("#foot").innerHTML=`<span>&#128246; MT5 Bridge: <b class="${on?"ok":"bad"}">${on?"Active":"Inactive"}</b></span><span>Account: ${a?esc(String(a.login))+" ("+esc(a.mode)+")":"—"}</span><span>Scanner: <b class="${sc.running||sc.symbols?"ok":"warn"}">${sc.running?"Active":(sc.symbols?"Idle (last scan "+(sc.duration_s??"—")+" s)":"Idle")}</b></span><span>Auto-Trade: <b class="${m.mode==="OFF"?"warn":"ok"}">${m.mode==="OFF"?"Off":"Armed"}</b></span><span>&#128339; ${new Date().toLocaleTimeString()} (GMT${-new Date().getTimezoneOffset()/60>=0?"+":""}${-new Date().getTimezoneOffset()/60})</span><span class="r">MT5 Trader</span>`;
 }
-const doEmergency=guard(async()=>{ if(!confirm("EMERGENCY STOP\n\nThis halts all trading and closes this app's open positions at market. Continue?"))return;
+const doEmergency=guard(async()=>{ if(!await askConfirm("EMERGENCY STOP","This halts all trading and closes this app's open positions at market. Continue?","Stop everything now","danger"))return;
   const r=await api("/api/emergency_stop",{body:{}}); toast(`Emergency stop done. Closed ${r.closed.length}, failed ${r.failed.length}`,r.failed.length>0); poll()});
 $("#emerg").onclick=doEmergency;
 
-async function poll(){ try{S=await api("/api/state");banner(); if(page==="dashboard")drawDashboard(); }catch(e){$("#bMode").textContent="BRIDGE UNREACHABLE";$("#banner").className="OFF"} }
+let polling=false;
+async function poll(){ if(polling||document.hidden)return; polling=true; try{S=await api("/api/state");banner(); if(page==="dashboard")drawDashboard(); }catch(e){$("#bMode").textContent="BRIDGE UNREACHABLE";$("#banner").className="OFF"}finally{polling=false} }
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll()});
 setInterval(poll,2000);
 window.onresize=()=>{if(page==="dashboard"&&dashData)drawChart("#dC",dashData);if(page==="chart"&&chartData)drawChart()};
 
 function render(){
+  $("#main").classList.remove("fit");
   document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.p===page));
   ({dashboard:pDashboard,scanner:pScanner,positions:pPositions,history:pHistory,chart:pChart,audit:pAudit,strategy:pStrategy,backtest:pBacktest,analytics:pAnalytics,diagnostics:pDiag,settings:pSettings,about:pAbout})[page]();
 }
 
 /* ---------------- Dashboard ---------------- */
-function pDashboard(){ $("#main").innerHTML=`<div id="dTop"></div>
- <div class="dash">
-  <div class="card sp3" id="dAcct"></div>
-  <div class="card sp5" id="dCtrl"></div>
-  <div class="card sp4" id="dScan"></div>
-  <div class="card sp8"><div class="ph" style="margin-bottom:4px"><span style="font-size:20px">&#129689;</span><b id="dTitle" style="font-size:17px"></b><span id="dI" style="font-size:13px"></span><span style="flex:1"></span><select id="dSym" style="max-width:170px"></select><button class="btn" id="mBuy" style="background:#16803c;border-color:#22c55e;color:#fff;font-weight:700">&#9650; BUY</button><button class="btn" id="mSell" style="background:#b42323;border-color:#ef4444;color:#fff;font-weight:700">&#9660; SELL</button></div>
-   <canvas id="dC" style="width:100%;height:340px;display:block"></canvas><div class="help mt" id="dLg"></div></div>
-  <div class="card sp4" id="dQuick"></div>
-  <div class="card sp6" id="dPos"></div>
-  <div class="card sp6" id="dLog"></div>
- </div><p class="note mt">Trading carries risk of loss. Nothing in this software is a promise or prediction of profit; every figure shown comes from your terminal or from a clearly labelled simulation.</p>`;
+function pDashboard(){ $("#main").classList.add("fit"); $("#main").innerHTML=`<div id="dTop"></div>
+ <div class="dash fit">
+  <div class="card sp3" id="dAcct" data-nodiff="1"></div>
+  <div class="card sp5" id="dCtrl" data-nodiff="1"></div>
+  <div class="card sp4" id="dScan" data-nodiff="1"></div>
+  <div class="card sp8"><div class="ph" style="margin-bottom:4px"><span style="font-size:18px">&#129689;</span><b id="dTitle" style="font-size:15px"></b><span id="dI" style="font-size:12px"></span><span style="flex:1"></span><select id="dSym" style="max-width:150px"></select><button class="btn" id="mBuy" style="background:#16803c;border-color:#22c55e;color:#fff;font-weight:700;padding:3px 10px">&#9650; BUY</button><button class="btn" id="mSell" style="background:#b42323;border-color:#ef4444;color:#fff;font-weight:700;padding:3px 10px">&#9660; SELL</button></div>
+   <div class="chartbox"><canvas id="dC"></canvas></div><div class="help" id="dLg" style="margin-top:3px;font-size:11px;line-height:1.3"></div></div>
+  <div class="card sp4" id="dQuick" data-nodiff="1" style="overflow:auto"></div>
+  <div class="card sp6" id="dPos" data-nodiff="1"></div>
+  <div class="card sp6" id="dLog" data-nodiff="1"></div>
+ </div>`;
   $("#mBuy").onclick=()=>manualTrade("BUY");$("#mSell").onclick=()=>manualTrade("SELL");
   dashStart(); drawDashboard(); }
-const manualTrade=guard(async side=>{ if(!dashSym){toast("Pick a symbol first",true);return} if(!S||!S.account){toast("Attach to MT5 first",true);return}
-  const fx=S.settings_exit_mode==="fixed_pips";
-  if(!confirm(`MANUAL ${side} ${dashSym}\n\nAccount: ${S.account.mode} ${S.account.login}\nSize: risk ${S.settings_risk_pct}% of equity (computed from the stop)\nStop loss: ${fx?S.settings_sl_pips+" pips (your setting)":"2 x ATR from entry"}\nTake profit: ${fx?S.settings_tp_pips+" pips (your setting)":S.settings_rr+"R"}\n\nThe same risk, spread and margin checks as automatic trades apply. You can lose money. Place this order now?`))return;
-  const r=await api("/api/manual_order",{body:{symbol:dashSym,side,confirm:true}});
-  toast(r.ok?`Manual ${side} ${dashSym}: ${r.outcome}`:`Manual ${side} not placed: ${r.reason||r.outcome}`,!r.ok); poll(); });
 let dashTimer=null,dashLive=null,dashData=null,dashBusy=false,dashLoadedAt=0,dashSym=LS.get("dashSym","");
 async function dashLoadChart(){ if(dashBusy||!dashSym)return; dashBusy=true;
   try{dashData=await api("/api/chart?symbol="+encodeURIComponent(dashSym)+"&bars=120");dashLoadedAt=Date.now();drawChart("#dC",dashData)}catch(e){const i=$("#dI");if(i)i.textContent="Chart unavailable: "+e.message}finally{dashBusy=false} }
-async function dashLiveTick(){ if(page!=="dashboard"){clearInterval(dashLive);return} if(dashBusy||!dashData||dashSym!==dashData.symbol)return; dashBusy=true;
+async function dashLiveTick(){ if(page!=="dashboard"){clearInterval(dashLive);return} if(document.hidden)return; if(dashBusy||!dashData||dashSym!==dashData.symbol)return; dashBusy=true;
   try{const l=await api("/api/chart/live?symbol="+encodeURIComponent(dashSym));const lastT=dashData.candles.length?dashData.candles[dashData.candles.length-1].t:null;
     dashData.forming=l.forming;dashData.tick=l.tick;
     if(l.last_closed_t!=null&&lastT!=null&&l.last_closed_t>lastT||Date.now()-dashLoadedAt>30000){dashBusy=false;await dashLoadChart();return}
@@ -170,17 +204,17 @@ async function dashLog(){ const el=$("#dLog"); if(!el)return;
   try{const r=await api("/api/events?limit=60");const rows=r.events;
     const txt=rows.map(e=>`${new Date(e.ts*1000).toLocaleString()}  ${e.level}  ${e.msg}`).join("\n");
     const ic=l=>l==="ERROR"?"&#10060;":(l==="WARN"||l==="WARNING")?"&#9888;&#65039;":l==="INFO"?"&#8505;&#65039;":"&#9989;";
-    el.innerHTML=`<div class="ph"><span style="font-size:20px">&#128196;</span>Trading Activity Log<span style="flex:1"></span><button class="btn sm" id="lgCopy">Copy log</button></div><div class="logbox" style="max-height:190px">${rows.length?rows.map(e=>`<div style="padding:2px 0">${ic(e.level)} <span class="mute">${new Date(e.ts*1000).toLocaleString()}</span> &nbsp; ${esc(e.msg)}</div>`).join(""):'<span class="mute">No events yet.</span>'}</div><p class="help" style="margin:6px 0 0">The log is the audit trail and cannot be cleared from here.</p>`;
+    el.innerHTML=`<div class="ph"><span style="font-size:18px">&#128196;</span>Trading Activity Log<span style="flex:1"></span><button class="btn sm" id="lgCopy" title="The log is the audit trail and cannot be cleared from here">Copy log</button></div><div class="logbox">${rows.length?rows.map(e=>`<div style="padding:2px 0">${ic(e.level)} <span class="mute">${new Date(e.ts*1000).toLocaleString()}</span> &nbsp; ${esc(e.msg)}</div>`).join(""):'<span class="mute">No events yet.</span>'}</div>`;
     $("#lgCopy").onclick=()=>copyText(txt,$("#lgCopy"))}catch(e){} }
 let dashLogAt=0,dashScanAt=0,dashScan=[];
 const SIX="XAUUSD,EURUSD,USDJPY,GBPUSD,AUDUSD,USDCAD";
-async function qsSave(body,extra){ try{await api("/api/settings",{body});toast("Saved");settingsCache=null;if(extra)extra();poll()}catch(e){toast(e.message,true);poll()} }
+async function qsSave(body,extra){ try{await api("/api/settings",{body});toast("Saved");settingsCache=null;if(extra)extra();invalidate();poll()}catch(e){toast(e.message,true);invalidate();poll()} }
 function opts(list,cur){ return list.map(([v,l])=>`<option value="${v}" ${String(v)===String(cur)?"selected":""}>${l}</option>`).join("") }
 function drawDashboard(){
   const el=$("#dTop"); if(!el||!S)return; const a=S.account,r=S.risk||{},h=S.halts||{}; const m=S.mode.mode, sc=S.scan||{};
   el.innerHTML=Object.entries(h).map(([k,v])=>`<div class="alert"><b>${esc(k.replace("_"," ").toUpperCase())}</b> — ${esc(v)} ${["order_unconfirmed","drawdown"].includes(k)?`<button class="btn sm" data-clear="${k}">Clear after review</button>`:""} ${k==="emergency"?`<button class="btn sm" id="resetEm">Reset emergency stop…</button>`:""}</div>`).join("");
   el.querySelectorAll("[data-clear]").forEach(b=>b.onclick=guard(async()=>{await api(`/api/halts/${b.dataset.clear}/clear`,{body:{}});poll()}));
-  const re=$("#resetEm"); if(re)re.onclick=guard(async()=>{const t=prompt("Type RESET to clear the emergency stop. Trading will stay OFF until you re-enable it.");if(t===null)return;await api("/api/emergency_reset",{body:{confirm:t}});poll()});
+  const re=$("#resetEm"); if(re)re.onclick=guard(async()=>{const t=await askText("Reset emergency stop","Type RESET to clear the emergency stop. Trading will stay OFF until you re-enable it.","RESET","Reset");if(t===null)return;await api("/api/emergency_reset",{body:{confirm:t}});poll()});
   // ---- account
   $("#dAcct").innerHTML=`<div class="ph"><span style="font-size:20px">&#128100;</span>Account Information</div><div class="kv">
     <span>Account #:</span><b>${a?esc(String(a.login)):"—"}</b><span>${a?`<span class="badge ${a.mode==="REAL"?"REAL":""}">${esc(a.mode)}</span>`:""}</span>
@@ -202,8 +236,8 @@ function drawDashboard(){
      <div class="row" style="flex-wrap:nowrap;gap:10px;align-items:center"><button class="bigem" id="bigEm" style="flex:1.1">&#9632; EMERGENCY STOP</button>
       <div style="flex:1" class="${halted?"bad":(ready?"ok":"warn")}">${halted?"&#9888;&#65039; Halted — see alert above":(!a?"&#9675; Not connected to MT5":(m==="OFF"?"&#9679; Ready — Auto Trade is OFF (analysis only)":"&#9989; Bot Ready for Trading"))}</div></div>
      <div class="row mt"><button class="btn sm" id="cAuto">Attach to MT5</button><button class="btn sm" id="cOff">Disconnect</button>${S.last_error?`<span class="help warn">Last error: ${esc(S.last_error)}</span>`:""}</div>`;
-    $("#atOn").onclick=guard(()=>{ if(!S.account){toast("Attach to MT5 first",true);return} return setMode(S.account.mode==="REAL"?"REAL":"DEMO") });
-    $("#atOff").onclick=guard(()=>setMode("OFF"));
+    $("#atOn").onclick=guard(async()=>{ if(!S.account){toast("Attach to MT5 first",true);return} await setMode(S.account.mode==="REAL"?"REAL":"DEMO"); invalidate(); poll() });
+    $("#atOff").onclick=guard(async()=>{await setMode("OFF");invalidate();poll()});
     $("#bigEm").onclick=doEmergency;
     $("#cAuto").onclick=guard(async()=>{const r=await api("/api/connect",{body:{}});toast("Connected to "+r.account.mode+" account "+r.account.login);poll()});
     $("#cOff").onclick=guard(async()=>{await api("/api/disconnect",{body:{}});poll()});
@@ -219,7 +253,6 @@ function drawDashboard(){
       <label>Trading Mode:</label><select id="qMode"><option value="OFF" ${m==="OFF"?"selected":""}>Analysis only</option><option value="DEMO" ${m==="DEMO"?"selected":""}>Demo trading</option><option value="REAL" ${m==="REAL"?"selected":""}>Live Trading…</option></select>
       <label>Symbols:</label><select id="qSym"><option value="all" ${symv==="all"?"selected":""}>All markets</option><option value="six" ${symv==="six"?"selected":""}>My 6 pairs</option>${symv==="custom"?`<option selected>Custom list</option>`:""}</select>
       <label>Max Open Trades:</label><input data-q="max_open_positions" type="number" min="1" max="100" step="1" value="${S.settings_max_open??""}">
-      <label>Max Trades / Symbol:</label><input data-q="max_positions_per_symbol" type="number" min="1" max="50" step="1" value="${S.settings_per_symbol??""}">
       <label>Max Daily Loss %:</label><input data-q="max_daily_loss_pct" type="number" min="0.1" max="50" step="0.5" value="${S.settings_daily_loss??""}">
       <label>Exit mode:</label><select data-q="exit_mode"><option value="structure" ${fixed?"":"selected"}>Strategy (pattern stop)</option><option value="fixed_pips" ${fixed?"selected":""}>My own pips</option></select>
       <label>Take Profit:</label>${fixed?`<input data-q="tp_pips" type="number" min="0.5" step="0.5" value="${S.settings_tp_pips}">`:`<input data-q="rr" type="number" min="0.5" max="10" step="0.1" value="${S.settings_rr}" title="R multiple">`}
@@ -228,21 +261,24 @@ function drawDashboard(){
      <div class="cb mt"><input type="checkbox" id="qTrend" ${S.settings_req_trend?"checked":""}><label for="qTrend" style="margin:0;color:var(--text);font-size:14.5px">Use Trend Filter (EMA)</label></div>
      <div class="cb"><input type="checkbox" checked disabled><label style="margin:0;color:var(--text);font-size:14.5px" title="The volume rule is part of the engulfing signal definition and is always on">Use Volume Filter (always on)</label></div>
      <div class="cb"><input type="checkbox" disabled><label style="margin:0;color:var(--mute);font-size:14.5px" title="No news data source is connected">Enable News Filter (unavailable)</label></div>
+     <div class="row" style="margin-top:4px"><button class="btn sm" id="qMoreBtn">${LS.get("qmore","0")==="1"?"Fewer options ▴":"More options ▾"}</button></div>
+     <div class="qmore ${LS.get("qmore","0")==="1"?"open":""}" id="qMore"><div class="fr" style="margin-top:4px"><label>Max Trades / Symbol:</label><input data-q="max_positions_per_symbol" type="number" min="1" max="50" step="1" value="${S.settings_per_symbol??""}"></div>
      <div class="cb"><input type="checkbox" id="qMulti" ${S.settings_multi?"checked":""}><label for="qMulti" style="margin:0;color:var(--text);font-size:14.5px" title="ON: the strategy may open more positions on a symbol on new signals, up to Max Trades / Symbol. Limits per category (AUTO / MANUAL / HEDGE) and the minimum seconds between entries are in Settings → Risk.">Allow multiple entries</label></div>
      <div class="cb"><input type="checkbox" id="qHedge" ${S.settings_hedge?"checked":""}><label for="qHedge" style="margin:0;color:var(--text);font-size:14.5px" title="Opens at most one opposite order per losing trade. Needs a HEDGING-mode MT5 account. Details in Settings → Hedging.">Controlled hedging (1 hedge per trade)</label></div>
-     <div class="row mt"><span class="help">Entry level:</span><button class="btn sm ${S.settings_entry_level!=="maximum"?"primary":""}" data-level="standard">Standard</button><button class="btn sm ${S.settings_entry_level==="maximum"?"primary":""}" data-level="maximum">Maximum</button></div>
-     <p class="help">Everything saves instantly, is checked against the safety limits and is remembered. Execution mode is never remembered: the app always starts in Analysis only.</p>`;
-    $("#qMode").onchange=()=>{const v=$("#qMode").value; if(v===m)return; Promise.resolve(setMode(v)).finally(()=>{poll()})};
+     <div class="row mt"><span class="help">Entry level:</span><button class="btn sm ${S.settings_entry_level!=="maximum"?"primary":""}" data-level="standard">Standard</button><button class="btn sm ${S.settings_entry_level==="maximum"?"primary":""}" data-level="maximum">Maximum</button></div></div>
+     <p class="help" style="margin:4px 0 0;font-size:11px">Everything saves instantly, is checked against the safety limits and is remembered. Execution mode is never remembered: the app always starts in Analysis only.</p>`;
+    $("#qMode").onchange=()=>{const v=$("#qMode").value; if(v===m)return; Promise.resolve(setMode(v)).finally(()=>{invalidate();poll()})};
     $("#qSym").onchange=()=>{const v=$("#qSym").value; if(v==="custom")return; qsSave({include_symbols:v==="six"?SIX:""})};
+    $("#qMoreBtn").onclick=()=>{const o=!$("#qMore").classList.contains("open");$("#qMore").classList.toggle("open",o);LS.set("qmore",o?"1":"0");$("#qMoreBtn").textContent=o?"Fewer options ▴":"More options ▾"};
     $("#qMulti").onchange=()=>qsSave({allow_multiple_entries:$("#qMulti").checked});
-    $("#qHedge").onchange=()=>{ if($("#qHedge").checked&&!confirm("Enable controlled hedging?\n\nWhen a trade of this bot is in floating loss beyond the trigger distance, ONE opposite order is opened on the same symbol. A hedge freezes the loss, it does not remove it, and the spread is paid twice. Set the trigger, size, trailing stop and limits in Settings → Hedging."))return poll(); qsSave({hedge_enabled:$("#qHedge").checked}); };
+    $("#qHedge").onchange=async()=>{ if($("#qHedge").checked&&!await askConfirm("Enable controlled hedging?","When a trade of this bot is in floating loss beyond the trigger distance, ONE opposite order is opened on the same symbol. A hedge freezes the loss, it does not remove it, and the spread is paid twice. Set the trigger, size, trailing stop and limits in Settings > Hedging.","Enable hedging"))return poll(); qsSave({hedge_enabled:$("#qHedge").checked}); };
     $("#qTrend").onchange=()=>qsSave({req_ema:$("#qTrend").checked,req_mtf:$("#qTrend").checked});
     q.querySelectorAll("[data-q]").forEach(i=>i.onchange=()=>qsSave({[i.dataset.q]:i.tagName==="SELECT"?i.value:Number(i.value)}));
     q.querySelectorAll("[data-level]").forEach(b=>b.onclick=guard(()=>{const mx=b.dataset.level==="maximum";return qsSave({req_ema:!mx,req_mtf:!mx,min_confluence:mx?0:3})}));
   }
   // ---- trades
   const ps=S.positions||[];
-  $("#dPos").innerHTML=`<div class="ph"><span style="font-size:20px">&#128188;</span>Open Trades (${ps.length})<span style="flex:1"></span><a href="#" id="vAll" style="font-size:13px;color:var(--accent)">View All &rarr;</a></div>`+(ps.length?`<div class="tw" style="max-height:190px"><table><thead><tr><th>#</th><th>Symbol</th><th>Type</th><th>Lots</th><th>Entry Price</th><th>SL</th><th>TP</th><th>Profit</th></tr></thead><tbody>${ps.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.symbol)}</td><td class="${p.side==="BUY"?"ok":"bad"}"><b>${esc(p.side)}</b>${(()=>{const c=p.comment||"";return c.startsWith("XH")?" <span class=\"badge\">HEDGE</span>":c.startsWith("XM")?" <span class=\"badge\">MANUAL</span>":c.startsWith("XT")?" <span class=\"badge\">AUTO</span>":""})()}</td><td>${p.volume}</td><td>${p.price_open}</td><td>${p.sl||"—"}</td><td>${p.tp||"—"}</td><td class="${p.profit<0?"bad":"ok"}">${p.profit>0?"+":""}${fmt(p.profit)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="mute">No open positions.</div>`);
+  $("#dPos").innerHTML=`<div class="ph"><span style="font-size:20px">&#128188;</span>Open Trades (${ps.length})<span style="flex:1"></span><a href="#" id="vAll" style="font-size:13px;color:var(--accent)">View All &rarr;</a></div>`+(ps.length?`<div class="tw scroll" style="max-height:none;border:0"><table><thead><tr><th>#</th><th>Symbol</th><th>Type</th><th>Lots</th><th>Entry Price</th><th>SL</th><th>TP</th><th>Profit</th></tr></thead><tbody>${ps.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.symbol)}</td><td class="${p.side==="BUY"?"ok":"bad"}"><b>${esc(p.side)}</b>${(()=>{const c=p.comment||"";return c.startsWith("XH")?" <span class=\"badge\">HEDGE</span>":c.startsWith("XM")?" <span class=\"badge\">MANUAL</span>":c.startsWith("XT")?" <span class=\"badge\">AUTO</span>":""})()}</td><td>${p.volume}</td><td>${p.price_open}</td><td>${p.sl||"—"}</td><td>${p.tp||"—"}</td><td class="${p.profit<0?"bad":"ok"}">${p.profit>0?"+":""}${fmt(p.profit)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="mute">No open positions.</div>`);
   const va=$("#vAll"); if(va)va.onclick=e=>{e.preventDefault();page="positions";LS.set("page",page);render()};
   if(Date.now()-dashLogAt>4000){dashLogAt=Date.now();dashLog()}
 }
@@ -267,7 +303,7 @@ async function setMode(mode){
     $("#dlg").showModal(); $("#rNo").onclick=()=>$("#dlg").close();
     $("#rGo").onclick=guard(async()=>{await api("/api/mode",{body:{mode:"REAL",confirm:{phrase:$("#rPhrase").value,login:$("#rLogin").value,ack:$("#rAck").checked}}});$("#dlg").close();toast("REAL execution enabled");poll()});
     return;}
-  if(mode==="DEMO"&&!confirm("Enable automatic order execution on the connected "+(S.account?S.account.mode:"")+" account?"))return;
+  if(mode==="DEMO"&&!await askConfirm("Enable Auto Trade","The bot will place and manage orders automatically on the connected "+(S.account?S.account.mode:"")+" account"+(S.account?" ("+S.account.login+")":"")+", risking "+S.settings_risk_pct+"% of equity per trade. You can lose money.","Enable Auto Trade"))return;
   await api("/api/mode",{body:{mode}}); poll();
 }
 
@@ -303,7 +339,7 @@ function drawScanner(){ const q=scFilter.q.toLowerCase(); const rows=scRows.filt
 const pPositions=guard(async()=>{ $("#main").innerHTML=`<h2>Positions & orders</h2><div id="pp"></div>`;
   async function load(){const d=await api("/api/positions"); $("#pp").innerHTML=`<div class="card"><h3>Open positions</h3>${d.positions.length?`<div class="tw"><table><thead><tr><th>Ticket</th><th>Symbol</th><th>Side</th><th>Vol</th><th>Open</th><th>Initial SL</th><th>SL</th><th>TP</th><th>Price</th><th>P/L</th><th>Source</th><th></th></tr></thead><tbody>${d.positions.map(p=>`<tr><td>${p.ticket}</td><td>${esc(p.symbol)}</td><td>${p.side}</td><td>${p.volume}</td><td>${p.price_open}</td><td>${p.initial_sl??"—"}</td><td>${p.sl||"—"}</td><td>${p.tp||"—"}</td><td>${p.price_current}</td><td class="${p.profit<0?"bad":"ok"}">${fmt(p.profit)}</td><td>${p.ours?"this app":"manual/other"}</td><td><button class="btn sm danger" data-c="${p.ticket}">Close</button></td></tr>`).join("")}</tbody></table></div>`:`<div class="mute">No open positions.</div>`}</div>
     <div class="card mt"><h3>Pending orders</h3>${d.orders.length?`<div class="tw"><table><thead><tr><th>Ticket</th><th>Symbol</th><th>Type</th><th>Vol</th><th>Price</th><th>SL</th><th>TP</th><th></th></tr></thead><tbody>${d.orders.map(o=>`<tr><td>${o.ticket}</td><td>${esc(o.symbol)}</td><td>${esc(o.type)}</td><td>${o.volume}</td><td>${o.price}</td><td>${o.sl||"—"}</td><td>${o.tp||"—"}</td><td><button class="btn sm" data-o="${o.ticket}">Cancel</button></td></tr>`).join("")}</tbody></table></div>`:`<div class="mute">No pending orders. This app places market orders only.</div>`}</div>`;
-    document.querySelectorAll("[data-c]").forEach(b=>b.onclick=guard(async()=>{if(!confirm("Close position "+b.dataset.c+" at market?"))return;await api(`/api/positions/${b.dataset.c}/close`,{body:{}});load()}));
+    document.querySelectorAll("[data-c]").forEach(b=>b.onclick=guard(async()=>{if(!await askConfirm("Close position","Close position "+b.dataset.c+" at market?","Close position","danger"))return;await api(`/api/positions/${b.dataset.c}/close`,{body:{}});load()}));
     document.querySelectorAll("[data-o]").forEach(b=>b.onclick=guard(async()=>{await api(`/api/orders/${b.dataset.o}/cancel`,{body:{}});load()}));}
   await load(); const t=setInterval(()=>{if(page!=="positions")return clearInterval(t);load().catch(()=>{})},3000);});
 
@@ -429,7 +465,7 @@ const pSettings=guard(async()=>{const d=await loadSettings();
     el.innerHTML=`<p>Uses the <b>actual MT5 equity</b> (not balance): now <b>${f(g.equity)} ${cu}</b> (balance ${f(g.balance)}). Monitored continuously by the bot service, even with this window closed. When triggered, <b>every position and pending order on the connected account</b> (MANUAL, AUTO, HEDGE and any you opened by hand) is closed and verified with MT5, and trading stays locked until you acknowledge it here. It never resets or re-enables trading by itself.</p>
      <div class="tw"><table><thead><tr><th></th><th>Status</th><th>Starting equity</th><th>Threshold</th><th></th></tr></thead><tbody>${row("Equity goal",g.goal,"target","goal")}${row("Equity protection",g.protect,"stop","protect")}</tbody></table></div>
      <p class="help">Change the type/value above and press <b>Save settings</b>; the target/stop is recalculated from the stored starting equity.</p>`;
-    el.querySelectorAll("[data-rc]").forEach(b=>b.onclick=guard(async()=>{if(!confirm("Take a NEW starting equity from the live account for this protection?"))return;await api("/api/equity_guard/recapture",{body:{which:b.dataset.rc,confirm:true}});toast("New starting equity recorded");drawGuard()}))};
+    el.querySelectorAll("[data-rc]").forEach(b=>b.onclick=guard(async()=>{if(!await askConfirm("New starting equity","Take a NEW starting equity from the live account for this protection?","Record new start"))return;await api("/api/equity_guard/recapture",{body:{which:b.dataset.rc,confirm:true}});toast("New starting equity recorded");drawGuard()}))};
   drawGuard();const gh=setInterval(()=>{if(page!=="settings")return clearInterval(gh);drawGuard()},5000);
   drawPhone();const ph=setInterval(()=>{if(page!=="settings")return clearInterval(ph);drawPhone()},4000);
   $("#aiSave").onclick=guard(async()=>{await api("/api/ai/key",{body:{key:$("#aiKey").value}});$("#aiKey").value="";toast("Key saved")});

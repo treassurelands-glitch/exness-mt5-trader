@@ -36,6 +36,8 @@ def create_app(engine: Engine, token: str, port: int) -> Flask:
     phone = getattr(engine, "phone", None) or PhoneBridge(engine)      # optional phone companion; OFF until the user enables it
     engine.phone = phone
 
+    _cache: dict = {}
+
     @app.before_request
     def guard():
         if request.host not in host_ok:
@@ -50,6 +52,8 @@ def create_app(engine: Engine, token: str, port: int) -> Flask:
 
     @app.after_request
     def headers(resp):
+        if request.method != "GET":
+            _cache.clear()          # any write invalidates cached reads so the UI never shows pre-change state
         resp.headers["Cache-Control"] = "no-store"
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:"
@@ -82,9 +86,19 @@ def create_app(engine: Engine, token: str, port: int) -> Flask:
         return resp
 
     # ---------------------------------------------------------------- state
+    def cached(key, ttl, fn):
+        """Tiny TTL cache so several viewers (desktop window + phone) and fast pollers cannot pile work onto the terminal link."""
+        now = time.monotonic()
+        hit = _cache.get(key)
+        if hit and now - hit[0] < ttl:
+            return hit[1]
+        val = fn()
+        _cache[key] = (now, val)
+        return val
+
     @app.get("/api/state")
     def state():
-        return jsonify(engine.snapshot())
+        return jsonify(cached("state", 0.4, engine.snapshot))
 
     @app.get("/api/scanner")
     def scanner():
@@ -150,7 +164,7 @@ def create_app(engine: Engine, token: str, port: int) -> Flask:
         symbol = request.args.get("symbol", "").strip()
         if not symbol:
             return err("symbol is required")
-        return jsonify(engine.chart_live(symbol))
+        return jsonify(cached("live:" + symbol, 0.5, lambda: engine.chart_live(symbol)))
 
     @app.get("/api/positions")
     def positions():
