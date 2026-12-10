@@ -103,3 +103,6 @@ Tell me to revert any of these.
 - Dashboard fits a 1200x800 window (also 1000x650) with no page scroll; falls back to scrolling on very small windows. Window default is now 1200x800.
 - Speed: unchanged panels are not re-rendered, polling pauses while the window is hidden and never overlaps, server caches state (0.4 s) and live chart (0.5 s); the cache is cleared on every write. Not profiled on a real terminal.
 - Full suite: 280 passed.
+
+## Compact window
+- Default window 720x480 (min 600x400); the 1200x800 layout is scaled down (50-100%) to fit, so the dashboard looks the same, only smaller. Checked in a browser against the simulator at 720x480 and 960x600 (no scroll, no console errors). Not checked in the real WebView2 window.

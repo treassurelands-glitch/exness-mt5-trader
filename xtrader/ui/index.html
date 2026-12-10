@@ -61,8 +61,8 @@ h2{margin:0 0 12px;font-size:18px}.split{display:grid;gap:12px;grid-template-col
 .qs{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.logbox{max-height:200px;overflow:auto;font:12px/1.5 Consolas,monospace;margin-top:6px}
 .brand{display:flex;gap:8px;align-items:center;padding:6px 8px 12px;border-bottom:1px solid var(--line);margin-bottom:6px}.brand b{display:block;font-size:13px}.brand span{font-size:10.5px;color:var(--mute)}
 #foot{position:sticky;bottom:0;display:flex;gap:22px;flex-wrap:wrap;align-items:center;padding:8px 18px;background:#060b14;border-top:1px solid var(--line);font-size:14px;color:#c3cddd;z-index:10}#foot b.ok{color:#4ade80}#foot .r{margin-left:auto;font-weight:700;color:#fff}
-@media (max-width:1180px){.sp3,.sp4,.sp5,.sp6,.sp8{grid-column:span 12}}
-@media (max-width:860px){.shell{grid-template-columns:1fr}nav{flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid var(--line)}nav button{white-space:nowrap;flex:0 0 auto;border-left:0}.split{grid-template-columns:1fr}main{padding:12px 16px}}
+@media (max-width:1180px){html:not(.zs) .sp3,html:not(.zs) .sp4,html:not(.zs) .sp5,html:not(.zs) .sp6,html:not(.zs) .sp8{grid-column:span 12}}
+@media (max-width:860px){html:not(.zs) .shell{grid-template-columns:1fr}html:not(.zs) nav{flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid var(--line)}html:not(.zs) nav button{white-space:nowrap;flex:0 0 auto;border-left:0}html:not(.zs) .split{grid-template-columns:1fr}html:not(.zs) main{padding:12px 16px}}
 body,.card,table,td,th,p,div{-webkit-user-select:text;user-select:text}
 .btn,button{-webkit-user-select:none;user-select:none}
 
@@ -85,7 +85,7 @@ main#main.fit #dTop{flex:none}main#main.fit #dTop:empty{display:none}
 .dash .logbox{max-height:none;flex:1 1 auto;min-height:0;overflow:auto;margin-top:2px}
 .dash table{font-size:12.5px}.dash th,.dash td{padding:3px 6px}
 .dash .qmore{display:none}.dash .qmore.open{display:block}
-@media (max-width:1180px),(max-height:700px){main#main.fit{overflow:auto}.dash.fit{height:auto;flex:none;grid-template-rows:none}.dash .chartbox{min-height:260px}.dash.fit>.card{overflow:visible}}
+@media (max-width:1180px),(max-height:700px){html:not(.zs) main#main.fit{overflow:auto}html:not(.zs) .dash.fit{height:auto;flex:none;grid-template-rows:none}html:not(.zs) .dash .chartbox{min-height:260px}html:not(.zs) .dash.fit>.card{overflow:visible}}
 </style>
 </head>
 <body>
@@ -100,6 +100,13 @@ main#main.fit #dTop{flex:none}main#main.fit #dTop:empty{display:none}
 <dialog id="dlg"><div id="dlgBody"></div></dialog>
 <dialog id="dlg2"></dialog>
 
+<script>
+/* Compact window: design for 1200x800 and scale down to fit a smaller window (down to 50%) so it can sit beside other apps. */
+(function(){const DW=1200,DH=800;function fit(){try{const w=innerWidth,h=innerHeight,k=Math.min(w/DW,h/DH);const de=document.documentElement,b=document.body;
+ if(k<1&&k>=0.5&&w>=560){de.classList.add("zs");de.style.zoom=k;b.style.width=(w/k)+"px";b.style.height=(h/k)+"px"}
+ else{de.classList.remove("zs");de.style.zoom="";b.style.width="";b.style.height=""}}catch(e){}}
+addEventListener("resize",fit);document.addEventListener("DOMContentLoaded",fit);fit()})();
+</script>
 <script>
 const TOKEN="__XT_TOKEN__";
 const $=s=>document.querySelector(s);
