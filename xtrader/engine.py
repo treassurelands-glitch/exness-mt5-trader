@@ -36,7 +36,7 @@ from .db import DB
 from .indicators import build_features
 from .risk import Gate
 from .secrets_store import Secrets
-from . import hedge
+from . import equity_guard, hedge
 from .strategy import Decision, evaluate_bar, exit_rules_text, plan_exit, plan_tp, trend_exit
 
 REAL_PHRASE = "ENABLE REAL TRADING"
@@ -84,6 +84,9 @@ class Engine:
         self.risk_view: dict = {}
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
+        self._guard_lock = threading.Lock()
+        if equity_guard.locked(self):                    # kill-switch state survives restarts; the lock is re-applied before anything runs
+            self.db.kv_set("emergency", True)
         if self.db.kv_get("emergency", False):
             self._emergency.set()
             self.halts["emergency"] = "Emergency stop latched (persisted). Reset deliberately to continue."
@@ -235,7 +238,7 @@ class Engine:
         return {"mode": self.mode, "label": label, "account_mode": a.mode if a else None, "armed_login": self.armed_login}
 
     # ------------------------------------------------------------------ emergency
-    def emergency_stop(self, reason="User pressed EMERGENCY STOP") -> dict:
+    def emergency_stop(self, reason="User pressed EMERGENCY STOP", all_positions: bool = False, force: bool = False) -> dict:
         """Latch, wait for any in-flight order, flatten this app's positions, cancel its pending orders, and REPORT the truth.
 
         Order of operations is deliberate (see module docstring): 1) latch with no lock, 2) wait (bounded) for an order already
@@ -251,8 +254,8 @@ class Engine:
         finally:
             if got:
                 self.exec_lock.release()
-        if self.s.flatten_on_emergency:
-            rep = self._flatten()
+        if self.s.flatten_on_emergency or force:
+            rep = self._flatten(all_positions)
         else:
             rep = {"flatten": False, "closed": [], "failed": [], "orders_cancelled": [], "orders_failed": [], "confirmed_flat": None,
                    "errors": ["flatten_on_emergency is disabled: positions were left open"]}
@@ -263,9 +266,10 @@ class Engine:
                       f"orders_failed={rep['orders_failed']} confirmed_flat={rep['confirmed_flat']}" + ("; in-flight wait timed out" if not got else ""))
         return rep
 
-    def _flatten(self) -> dict:
+    def _flatten(self, all_positions: bool = False) -> dict:
         """Close every position and cancel every pending order carrying this app's magic number; verified against the terminal."""
         magic = self.s.order_magic
+        mine = (lambda x: True) if all_positions else (lambda x: x.magic == magic)      # equity kill-switch: every position/order on the account
         rep = {"flatten": True, "closed": [], "failed": [], "orders_cancelled": [], "orders_failed": [], "confirmed_flat": False, "errors": []}
         try:
             connected = self.broker.is_connected()
@@ -282,7 +286,7 @@ class Engine:
         clean_reads = 0
         for _ in range(6):
             try:
-                orders = [o for o in self.broker.orders() if o.magic == magic]
+                orders = [o for o in self.broker.orders() if mine(o)]
                 for o in orders:
                     try:
                         r = self.broker.cancel_order(o.ticket)
@@ -290,7 +294,7 @@ class Engine:
                             cancelled.add(o.ticket)
                     except Exception as e:
                         rep["errors"].append(f"cancel {o.ticket}: {e}")
-                pos = [p for p in self.broker.positions() if p.magic == magic]
+                pos = [p for p in self.broker.positions() if mine(p)]
                 for p in pos:
                     seen[p.ticket] = p.symbol
                     try:
@@ -300,8 +304,8 @@ class Engine:
                     except Exception as e:
                         reasons[p.ticket] = f"{type(e).__name__}: {e}"
                 time.sleep(self._flatten_pause)
-                rem_pos = [p for p in self.broker.positions() if p.magic == magic]
-                rem_ord = [o for o in self.broker.orders() if o.magic == magic]
+                rem_pos = [p for p in self.broker.positions() if mine(p)]
+                rem_ord = [o for o in self.broker.orders() if mine(o)]
             except Exception as e:
                 rep["errors"].append(f"{type(e).__name__}: {e}")
                 break
@@ -312,8 +316,8 @@ class Engine:
             else:
                 clean_reads = 0
         try:
-            rem_pos = [p for p in self.broker.positions() if p.magic == magic]
-            rem_ord = [o for o in self.broker.orders() if o.magic == magic]
+            rem_pos = [p for p in self.broker.positions() if mine(p)]
+            rem_ord = [o for o in self.broker.orders() if mine(o)]
         except Exception as e:
             rep["errors"].append(f"final verification failed: {e}")
             return rep
@@ -326,6 +330,8 @@ class Engine:
         return rep
 
     def reset_emergency(self, confirm: str):
+        if equity_guard.locked(self):
+            raise ModeError("The equity kill-switch is active. Acknowledge and reset it under Settings > Risk first.")
         if confirm != "RESET":
             raise ModeError("Type RESET to clear the emergency stop")
         self.db.kv_set("emergency", False)
@@ -352,6 +358,10 @@ class Engine:
         self.positions = self.broker.positions()
         self._check_account_consistency(acct)
         self._update_risk(acct)
+        try:
+            equity_guard.run(self, acct)
+        except Exception as e:                                  # the guard must never take the engine down, but its failure must be visible
+            self.log("ERROR", f"Equity guard error: {type(e).__name__}: {e}")
         if self.mode != "OFF":
             self._manage(acct)
         self._scan(acct)
@@ -759,6 +769,9 @@ class Engine:
             self._update_risk(a)                        # refreshes daily-loss and drawdown halts from live data
         except Exception as e:
             return Gate("final_recheck", False, f"could not re-verify account state: {type(e).__name__}: {e}")
+        eg = equity_guard.breached(self, a)
+        if eg:
+            return Gate("final_recheck", False, "equity kill-switch: " + eg)
         if self.mode == "OFF":
             if a.mode not in ("DEMO", "SIM"):
                 return Gate("final_recheck", False, f"manual order with Auto Trade OFF is allowed on demo accounts only, not {a.mode}")
@@ -987,7 +1000,7 @@ class Engine:
     def snapshot(self) -> dict:
         a = self.account
         return {"mode": self.mode_info(), "connection": self.conn, "broker": self.broker.kind, "account": a.to_dict() if a else None,
-                "halts": self.halts, "risk": self.risk_view, "settings_risk_pct": self.s.risk_pct, "settings_rr": self.s.rr, "settings_per_symbol": self.s.max_positions_per_symbol, "settings_multi": self.s.allow_multiple_entries, "settings_hedge": self.s.hedge_enabled, "settings_include_symbols": self.s.include_symbols, "settings_req_trend": bool(self.s.req_ema and self.s.req_mtf), "settings_entry_level": ("maximum" if (not self.s.req_ema and not self.s.req_mtf and self.s.min_confluence == 0) else "standard"), "settings_exit_mode": self.s.exit_mode, "settings_sl_pips": self.s.sl_pips, "settings_tp_pips": self.s.tp_pips, "settings_max_open": self.s.max_open_positions, "settings_daily_loss": self.s.max_daily_loss_pct, "settings_tf": self.s.timeframe,
+                "halts": self.halts, "risk": self.risk_view, "settings_risk_pct": self.s.risk_pct, "settings_rr": self.s.rr, "guard": equity_guard.status(self, self.account), "settings_per_symbol": self.s.max_positions_per_symbol, "settings_multi": self.s.allow_multiple_entries, "settings_hedge": self.s.hedge_enabled, "settings_include_symbols": self.s.include_symbols, "settings_req_trend": bool(self.s.req_ema and self.s.req_mtf), "settings_entry_level": ("maximum" if (not self.s.req_ema and not self.s.req_mtf and self.s.min_confluence == 0) else "standard"), "settings_exit_mode": self.s.exit_mode, "settings_sl_pips": self.s.sl_pips, "settings_tp_pips": self.s.tp_pips, "settings_max_open": self.s.max_open_positions, "settings_daily_loss": self.s.max_daily_loss_pct, "settings_tf": self.s.timeframe,
                 "scan": {"symbols": len(self.scanner), "accepted": sum(1 for r in self.scanner.values() if r.get("state") in ("ACCEPTED", "TRADED")),
                          "last_cycle_ms": round(self.last_cycle_ms), "last_cycle_at": self.last_cycle_at, "running": self.scan["running"],
                          "duration_s": self.scan["duration_s"], "progress": self.scan["progress"], "total": self.scan["total"],

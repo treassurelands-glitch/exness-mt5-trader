@@ -45,6 +45,12 @@ class Settings:
     max_total_risk_pct: float = F(4.0, "Risk", "Max total open risk (%)", "Sum of risk of all open positions (stops at/behind entry count as zero).", min=0.1, max=50, step=0.1)
     max_lot: float = F(0.0, "Risk", "Max lot per order (0 = broker max)", min=0, max=1000, step=0.01)
     max_daily_loss_pct: float = F(3.0, "Risk", "Daily loss limit (%)", "Realised + floating loss today that locks new entries until the next day.", min=0.1, max=50, step=0.1)
+    equity_goal_enabled: bool = F(False, "Risk", "Enable Equity Goal (profit target kill-switch)", "When the account's actual MT5 equity reaches the target: autonomous trading is switched off, new orders are blocked, ALL positions on the connected account are closed and verified, and trading stays locked until you acknowledge and reset.")
+    equity_goal_type: str = F("fixed", "Risk", "Goal: target profit type", choices=["fixed", "percent"])
+    equity_goal_value: float = F(50.0, "Risk", "Goal: target profit (account currency or %)", "Fixed amount or percentage of the starting equity, depending on the type above.", min=0.01, max=1000000000, step=0.5)
+    equity_protect_enabled: bool = F(False, "Risk", "Enable Equity Protection (loss kill-switch)", "When actual MT5 equity falls to the stop threshold: same lock-and-close action as the goal.")
+    equity_protect_type: str = F("percent", "Risk", "Protection: maximum equity drawdown type", choices=["percent", "fixed"])
+    equity_protect_value: float = F(10.0, "Risk", "Protection: maximum equity drawdown (% or account currency)", "Measured from the equity recorded when protection was activated.", min=0.01, max=1000000000, step=0.5)
     max_drawdown_pct: float = F(10.0, "Risk", "Max drawdown from peak equity (%)", "Locks trading until you manually reset.", min=0.5, max=90, step=0.5)
     max_trades_per_day: int = F(10, "Risk", "Max new trades per day", min=1, max=500)
     close_on_daily_loss: bool = F(False, "Risk", "Close all positions when daily loss limit hits")
@@ -155,6 +161,10 @@ class Settings:
             errs.append("Trailing should start at or after the break-even trigger")
         if TF_MINUTES[self.mtf_timeframe] <= TF_MINUTES[self.timeframe]:
             errs.append("Higher timeframe must be above the signal timeframe")
+        if self.equity_goal_type == "percent" and self.equity_goal_value > 1000:
+            errs.append("Equity goal percentage must be 1000 or less")
+        if self.equity_protect_type == "percent" and self.equity_protect_value >= 100:
+            errs.append("Equity protection percentage must be below 100")
         if self.risk_pct > 2:
             pass  # allowed, UI warns
         return errs

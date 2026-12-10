@@ -19,6 +19,7 @@ from . import __version__
 from .backtest import load_csv, run_backtest
 from .broker.base import BrokerError
 from .config import Settings, TF_MINUTES, data_dir
+from . import equity_guard
 from .engine import Engine, ModeError
 from .phone import PhoneBridge, PhoneError
 
@@ -118,6 +119,23 @@ def create_app(engine: Engine, token: str, port: int) -> Flask:
         if j.get("confirm") is not True:
             return err("Confirmation required")
         return jsonify(engine.manual_order(str(j.get("symbol", "")), str(j.get("side", ""))))
+
+    @app.get("/api/equity_guard")
+    def guard_status():
+        return jsonify(equity_guard.status(engine, engine.account))
+
+    @app.post("/api/equity_guard/recapture")
+    def guard_recapture():
+        j = request.get_json(silent=True) or {}
+        if j.get("confirm") is not True:
+            return err("Confirmation required")
+        equity_guard.recapture(engine, str(j.get("which", "")))
+        return jsonify(equity_guard.status(engine, engine.account))
+
+    @app.post("/api/equity_guard/reset")
+    def guard_reset():
+        j = request.get_json(silent=True) or {}
+        return jsonify(equity_guard.reset(engine, str(j.get("confirm", "")), str(j.get("action", "recapture"))))
 
     @app.get("/api/events")
     def events_feed():

@@ -47,6 +47,7 @@ dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);bo
 pre{white-space:pre-wrap;word-break:break-word;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;max-height:50vh;overflow:auto}
 .chk-line{display:flex;gap:8px;align-items:flex-start;margin:6px 0}svg.chart{width:100%;height:170px;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
 h2{margin:0 0 12px;font-size:18px}.split{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+.gbar{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 18px;color:#fff;border-bottom:3px solid #fff;animation:pulse 2s infinite}.gbar.goal{background:#0f6b3a}.gbar.loss{background:#9c1b1b}
 .dash{display:grid;gap:12px;grid-template-columns:repeat(12,1fr)}.dash>.card{padding:12px 14px}.sp3{grid-column:span 3}.sp4{grid-column:span 4}.sp5{grid-column:span 5}.sp6{grid-column:span 6}.sp8{grid-column:span 8}
 .ph{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px;font-size:16px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0}
 .kv{display:grid;grid-template-columns:auto 1fr auto;gap:5px 14px;font-size:15px}.kv span:nth-child(odd){color:#c3cddd}.kv b{font-variant-numeric:tabular-nums}
@@ -68,6 +69,7 @@ body,.card,table,td,th,p,div{-webkit-user-select:text;user-select:text}
 </head>
 <body>
 <div id="banner" class="OFF"><div class="bbrand"><svg width="46" height="46" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#0f2f5c"/><path d="M6 23l7-8 4 4 9-11" fill="none" stroke="#ffd028" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg><div><div class="btitle">MT5 Trader</div><div class="btag">Smart &bull; Automatic &bull; Disciplined</div></div></div><span class="modepill" id="bMode">CONNECTING…</span><span class="sub" id="bSub" style="font-size:12.5px;color:#aab6c9"></span><span class="sp"></span><span class="pill" id="bConn">—</span><button class="btn" id="emerg" title="Close this app's positions and halt trading">&#9632; EMERGENCY STOP</button></div>
+<div id="guardBar"></div>
 <div class="shell">
 <nav id="nav"></nav>
 <main id="main"></main>
@@ -108,6 +110,12 @@ function banner(){
   $("#banner").className=cls; $("#bMode").textContent=m.label;
   $("#bSub").textContent=a?`${a.mode} account ${a.login} · ${a.server}`:"No account connected";
   const on=!!a; const bc=$("#bConn"); bc.className="pill"+(on?" on":""); bc.textContent=on?(a.mode==="SIM"?"\u25CF Simulator (not MT5)":"\u25CF Connected to MT5"):"\u25CB Not connected";
+  const gb=$("#guardBar"),L=S.guard&&S.guard.lock;
+  if(L){const goal=L.kind==="goal";gb.innerHTML=`<div class="gbar ${goal?"goal":"loss"}"><div><b style="font-size:20px">${goal?"&#127919; EQUITY TARGET REACHED":"&#9940; EQUITY LOSS PROTECTION TRIGGERED"}</b><br>Equity ${fmt(L.equity)} ${esc(L.currency)} vs threshold ${fmt(L.threshold)} · ${new Date(L.at*1000).toLocaleString()}<br>${L.verified?"&#9989; MT5 confirms every position and pending order is closed.":"&#9888;&#65039; Closing is NOT yet confirmed by MT5 - retrying automatically (attempt "+L.attempts+"). "+((L.last_report&&L.last_report.errors&&L.last_report.errors[0])||"")}<br><span class="help">Trading is locked: no automatic, manual or hedge orders.</span></div><div class="row"><button class="btn primary" id="gReset" ${L.verified?"":"disabled"}>Acknowledge &amp; reset…</button></div></div>`;
+    const gr=$("#gReset");if(gr)gr.onclick=guard(async()=>{const t=prompt("Type ACKNOWLEDGE to confirm you have seen this. Trading stays OFF afterwards.\n\nThen choose what happens next on the following prompt.");if(t===null)return;
+      const act=confirm("OK = start a NEW goal/protection from the current equity (recommended).\nCancel = switch this protection OFF instead.")?"recapture":"disable";
+      await api("/api/equity_guard/reset",{body:{confirm:t,action:act}});toast("Kill-switch reset. Trading is OFF until you enable it.");poll()})}
+  else gb.innerHTML="";
   const sc=S.scan||{};
   $("#foot").innerHTML=`<span>&#128246; MT5 Bridge: <b class="${on?"ok":"bad"}">${on?"Active":"Inactive"}</b></span><span>Account: ${a?esc(String(a.login))+" ("+esc(a.mode)+")":"—"}</span><span>Scanner: <b class="${sc.running||sc.symbols?"ok":"warn"}">${sc.running?"Active":(sc.symbols?"Idle (last scan "+(sc.duration_s??"—")+" s)":"Idle")}</b></span><span>Auto-Trade: <b class="${m.mode==="OFF"?"warn":"ok"}">${m.mode==="OFF"?"Off":"Armed"}</b></span><span>&#128339; ${new Date().toLocaleTimeString()} (GMT${-new Date().getTimezoneOffset()/60>=0?"+":""}${-new Date().getTimezoneOffset()/60})</span><span class="r">MT5 Trader</span>`;
 }
@@ -394,6 +402,7 @@ const pStrategy=guard(async()=>{const d=await loadSettings();
   $("#sv").onclick=()=>saveFrom($("#fs"))});
 const pSettings=guard(async()=>{const d=await loadSettings();
   $("#main").innerHTML=`<h2>Settings</h2>${d.settings.risk_pct>2?`<div class="alert">Risk per trade above 2% is aggressive.</div>`:""}<div id="fs">${formFor(["Risk","Execution","Scanner","Terminal","AI"],d)}</div>
+  <div class="card mt" id="guardCard"><h3>Equity goal &amp; equity protection &mdash; status</h3><div id="guardBody" class="help">Loading...</div></div>
   <div class="card mt"><h3>External AI API key</h3><p class="help">${d.ai_key_secure?"Encrypted with Windows DPAPI (bound to your Windows user).":"Development build: stored obfuscated only."} The key is never shown again after saving. Market data about one setup is sent; no account number or balance is.</p>
   <div class="row"><input id="aiKey" type="password" placeholder="${d.ai_key_stored?"(a key is stored)":"API key"}" style="max-width:360px" autocomplete="off"><button class="btn" id="aiSave">Save key</button><button class="btn" id="aiClear">Remove key</button><button class="btn" id="aiTest">Test AI connection</button></div><pre id="aiOut" hidden></pre></div>
   <div class="card mt" id="phoneCard"><h3>Phone access (companion app)</h3><div id="phoneBody" class="help">Loading...</div></div>
@@ -414,6 +423,14 @@ const pSettings=guard(async()=>{const d=await loadSettings();
     const act=(path,body)=>guard(async()=>{await api(path,{body:body||{}});drawPhone()});
     if($("#phOn"))$("#phOn").onclick=act("/api/phone/enable");if($("#phOff"))$("#phOff").onclick=act("/api/phone/disable");if($("#phPair"))$("#phPair").onclick=act("/api/phone/pair");
     el.querySelectorAll("[data-rv]").forEach(b=>b.onclick=act("/api/phone/revoke",{id:b.dataset.rv}))};
+  const drawGuard=async()=>{const el=$("#guardBody");if(!el)return;let g;try{g=await api("/api/equity_guard")}catch(e){return}
+    const f=x=>x==null?"—":Number(x).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});const cu=esc(g.currency||"");
+    const row=(name,o,key,lab)=>`<tr><td><b>${name}</b></td><td>${o.enabled?"<span class=ok>ON</span>":"OFF"}</td><td>${o.start==null?"(captured when you enable it and the terminal is connected)":f(o.start)}</td><td>${f(o[key])}</td><td>${o.account_changed?'<span class="warn">different account connected - recapture</span>':""} ${o.enabled&&o.start!=null?`<button class="btn sm" data-rc="${lab}">Re-capture start from current equity</button>`:""}</td></tr>`;
+    el.innerHTML=`<p>Uses the <b>actual MT5 equity</b> (not balance): now <b>${f(g.equity)} ${cu}</b> (balance ${f(g.balance)}). Monitored continuously by the bot service, even with this window closed. When triggered, <b>every position and pending order on the connected account</b> (MANUAL, AUTO, HEDGE and any you opened by hand) is closed and verified with MT5, and trading stays locked until you acknowledge it here. It never resets or re-enables trading by itself.</p>
+     <div class="tw"><table><thead><tr><th></th><th>Status</th><th>Starting equity</th><th>Threshold</th><th></th></tr></thead><tbody>${row("Equity goal",g.goal,"target","goal")}${row("Equity protection",g.protect,"stop","protect")}</tbody></table></div>
+     <p class="help">Change the type/value above and press <b>Save settings</b>; the target/stop is recalculated from the stored starting equity.</p>`;
+    el.querySelectorAll("[data-rc]").forEach(b=>b.onclick=guard(async()=>{if(!confirm("Take a NEW starting equity from the live account for this protection?"))return;await api("/api/equity_guard/recapture",{body:{which:b.dataset.rc,confirm:true}});toast("New starting equity recorded");drawGuard()}))};
+  drawGuard();const gh=setInterval(()=>{if(page!=="settings")return clearInterval(gh);drawGuard()},5000);
   drawPhone();const ph=setInterval(()=>{if(page!=="settings")return clearInterval(ph);drawPhone()},4000);
   $("#aiSave").onclick=guard(async()=>{await api("/api/ai/key",{body:{key:$("#aiKey").value}});$("#aiKey").value="";toast("Key saved")});
   $("#aiClear").onclick=guard(async()=>{await api("/api/ai/key",{body:{key:""}});toast("Key removed")});

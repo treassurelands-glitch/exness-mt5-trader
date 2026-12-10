@@ -90,3 +90,10 @@ Tell me to revert any of these.
 - Hedging: one hedge per original, tracked independently; never a hedge of a hedge; restart-safe (hedged parents and signal keys are stored in the database). A hedge cycle bug found by these tests (stale position count allowing 2 hedges past a limit of 1) was fixed.
 - No 45-second restriction existed in this code base; the interval is a new, configurable setting.
 - Tested with the simulator/mocked broker only (258 tests). No Exness DEMO integration test was run from here; run tools/demo_verify.py on the PC against a DEMO account. REAL was never enabled.
+
+## Equity goal / equity protection kill-switch
+- Settings → Risk: Enable Equity Goal (fixed amount or %), Enable Equity Protection (% or fixed). Starting equity is captured from the live MT5 account when a protection is enabled; target/stop are calculated from it and recalculated if the value changes. Status card + prominent banner on every page.
+- Checks ACTUAL equity (not balance) every engine cycle, inside the bot service, so it runs with the window closed. Re-checked again right before any order is sent.
+- On trigger: state saved first (survives restart), trading latched (autonomous, manual, hedge), mode OFF, then EVERY position and pending order on the connected account (MANUAL, AUTO, HEDGE and positions placed by hand in the terminal) is closed and re-read from MT5. "Closed" is only reported after MT5 confirms; otherwise the lock stays and closing is retried each cycle (also after a reconnect or restart).
+- Reset: typed ACKNOWLEDGE, only after MT5 confirms the account is flat, then the user chooses a new baseline from current equity or switches that protection off. Trading stays OFF; the old Emergency reset cannot bypass it. A different account never reuses an old baseline.
+- Tested with mocked MT5 (simulator) only: fixed and % targets, balance vs equity, multiple trades, hedges, loss protection, disconnect during closing, close failures with retry, restart after activation and mid-closing, reset, duplicate-execution prevention, orders blocked while locked (280 tests). No Exness DEMO integration run from here; REAL never enabled.

@@ -216,3 +216,16 @@ def test_multi_trade_settings_roundtrip_and_ranges(client):
                                          "max_manual_positions": 4, "max_hedge_positions": 3, "min_entry_interval_s": 10}, headers=H).status_code == 200
     st = c.get("/api/state", headers=H).get_json()
     assert st["settings_per_symbol"] == 12 and st["settings_multi"] is True
+
+
+def test_equity_guard_endpoints_and_state(client):
+    c, e, b = client
+    assert c.get("/api/equity_guard").status_code == 401
+    assert c.post("/api/settings", json={"equity_goal_enabled": True, "equity_goal_type": "fixed", "equity_goal_value": 25}, headers=H).status_code == 200
+    e.cycle()
+    s = c.get("/api/equity_guard", headers=H).get_json()
+    assert s["goal"]["enabled"] and s["goal"]["start"] is not None and s["goal"]["target"] == round(s["goal"]["start"] + 25, 2) and s["lock"] is None
+    assert c.post("/api/equity_guard/reset", json={"confirm": "ACKNOWLEDGE"}, headers=H).status_code == 409      # nothing to reset
+    assert c.post("/api/equity_guard/recapture", json={"which": "goal"}, headers=H).status_code == 400            # needs confirm
+    assert c.post("/api/equity_guard/recapture", json={"which": "goal", "confirm": True}, headers=H).status_code == 200
+    assert "guard" in c.get("/api/state", headers=H).get_json()
