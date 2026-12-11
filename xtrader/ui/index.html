@@ -73,8 +73,8 @@ html,body{height:100%}body{display:flex;flex-direction:column;overflow:hidden}
 nav{padding:6px 4px;gap:2px}nav button{padding:7px 2px;font-size:11.5px}nav button .ic{font-size:19px}
 main#main{overflow:auto;min-height:0}
 main#main.fit{display:flex;flex-direction:column;overflow:hidden;padding:8px}
-main#main.fit #dTop{flex:none}main#main.fit #dTop:empty{display:none}
-.dash{font-size:13px;gap:8px}.dash.fit{flex:1 1 auto;min-height:0;grid-template-rows:auto minmax(0,1fr) minmax(120px,26%)}
+main#main.fit #dTop{flex:none}main#main.fit #dTop .alert{padding:3px 10px;margin:0 0 3px;font-size:12px}main#main.fit #dTop:empty{display:none}
+.dash{font-size:13px;gap:8px}.dash.fit{flex:1 1 auto;min-height:0;grid-template-rows:auto minmax(200px,1fr) minmax(96px,22%)}
 .dash.fit>.card{padding:8px 11px;min-height:0;overflow:hidden;display:flex;flex-direction:column}
 .dash.fit .ph{font-size:14.5px;margin-bottom:6px}.dash .kv{font-size:13px;gap:3px 10px}
 .dash .atbtn{padding:9px 6px;font-size:14.5px;min-width:90px}.dash .bigem{margin-top:6px;padding:8px;font-size:14px}
@@ -84,7 +84,7 @@ main#main.fit #dTop{flex:none}main#main.fit #dTop:empty{display:none}
 .dash .chartbox{flex:1 1 auto;min-height:0;position:relative}.dash .chartbox canvas{position:absolute;inset:0;width:100%;height:100%}
 .dash .logbox{max-height:none;flex:1 1 auto;min-height:0;overflow:auto;margin-top:2px}
 .dash table{font-size:12.5px}.dash th,.dash td{padding:3px 6px}
-.dash .qmore{display:none}.dash .qmore.open{display:block}
+.dash #dLg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dash .qmore{display:none}.dash .qmore.open{display:block}
 @media (max-width:1180px),(max-height:700px){html:not(.zs) main#main.fit{overflow:auto}html:not(.zs) .dash.fit{height:auto;flex:none;grid-template-rows:none}html:not(.zs) .dash .chartbox{min-height:260px}html:not(.zs) .dash.fit>.card{overflow:visible}}
 </style>
 </head>
@@ -130,7 +130,7 @@ function askDialog({title,body,input,buttons}){ return new Promise(res=>{ const 
   d.innerHTML=`<h3 style="margin:0 0 8px;font-size:16px;text-transform:none;letter-spacing:0;color:var(--text)">${title}</h3><div style="font-size:14px;line-height:1.5">${body}</div>${input?`<input id="dlg2in" placeholder="${esc(input)}" autocomplete="off" style="margin-top:10px">`:""}<div class="row mt" style="justify-content:flex-end">${buttons.map((b,i)=>`<button class="btn ${b.cls||""}" data-i="${i}">${b.label}</button>`).join("")}</div>`;
   let done=false; const fin=v=>{if(done)return;done=true;try{d.close()}catch(e){}res(v)};
   d.querySelectorAll("button[data-i]").forEach(b=>b.onclick=()=>{const bt=buttons[+b.dataset.i];fin({value:bt.value,text:input?$("#dlg2in").value:""})});
-  d.oncancel=e=>{e.preventDefault();fin(null)}; d.onclose=()=>fin(null);
+  d.addEventListener('cancel',e=>{if(done)return;e.preventDefault();fin(null)}); d.addEventListener('close',()=>{if(!d.open)fin(null)});
   try{d.showModal()}catch(e){d.setAttribute("open","")}
   const f=input?$("#dlg2in"):d.querySelector("button[data-i]:last-child"); if(f)f.focus(); }) }
 const nl=s=>esc(s).replace(/\n/g,"<br>");
@@ -166,8 +166,8 @@ const doEmergency=guard(async()=>{ if(!await askConfirm("EMERGENCY STOP","This h
   const r=await api("/api/emergency_stop",{body:{}}); toast(`Emergency stop done. Closed ${r.closed.length}, failed ${r.failed.length}`,r.failed.length>0); poll()});
 $("#emerg").onclick=doEmergency;
 
-let polling=false;
-async function poll(){ if(polling||document.hidden)return; polling=true; try{S=await api("/api/state");banner(); if(page==="dashboard")drawDashboard(); }catch(e){$("#bMode").textContent="BRIDGE UNREACHABLE";$("#banner").className="OFF"}finally{polling=false} }
+let polling=false,dashRetry=false;
+async function poll(){ if(polling||document.hidden)return; polling=true; try{S=await api("/api/state");banner(); if(page==="dashboard"){drawDashboard(); if(!dashSym&&S.account&&!dashRetry){dashRetry=true;dashStart().finally(()=>setTimeout(()=>{dashRetry=false},3000))}} }catch(e){$("#bMode").textContent="BRIDGE UNREACHABLE";$("#banner").className="OFF"}finally{polling=false} }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll()});
 setInterval(poll,2000);
 window.onresize=()=>{if(page==="dashboard"&&dashData)drawChart("#dC",dashData);if(page==="chart"&&chartData)drawChart()};
@@ -185,13 +185,31 @@ function pDashboard(){ $("#main").classList.add("fit"); $("#main").innerHTML=`<d
   <div class="card sp5" id="dCtrl" data-nodiff="1"></div>
   <div class="card sp4" id="dScan" data-nodiff="1"></div>
   <div class="card sp8"><div class="ph" style="margin-bottom:4px"><span style="font-size:18px">&#129689;</span><b id="dTitle" style="font-size:15px"></b><span id="dI" style="font-size:12px"></span><span style="flex:1"></span><select id="dSym" style="max-width:150px"></select><button class="btn" id="mBuy" style="background:#16803c;border-color:#22c55e;color:#fff;font-weight:700;padding:3px 10px">&#9650; BUY</button><button class="btn" id="mSell" style="background:#b42323;border-color:#ef4444;color:#fff;font-weight:700;padding:3px 10px">&#9660; SELL</button></div>
-   <div class="chartbox"><canvas id="dC"></canvas></div><div class="help" id="dLg" style="margin-top:3px;font-size:11px;line-height:1.3"></div></div>
+   <div class="chartbox"><canvas id="dC"></canvas></div><div class="help" id="dLg" title="Chart legend" style="margin-top:3px;font-size:11px;line-height:1.3"></div></div>
   <div class="card sp4" id="dQuick" data-nodiff="1" style="overflow:auto"></div>
   <div class="card sp6" id="dPos" data-nodiff="1"></div>
   <div class="card sp6" id="dLog" data-nodiff="1"></div>
  </div>`;
   $("#mBuy").onclick=()=>manualTrade("BUY");$("#mSell").onclick=()=>manualTrade("SELL");
   dashStart(); drawDashboard(); }
+
+/* Safety halts block every order (automatic and manual). Say so plainly and offer the deliberate way to clear them. */
+async function haltDialog(){
+  const h=S&&S.halts||{}, ks=Object.keys(h); if(!ks.length)return false;
+  const body=ks.map(k=>`<p><b>${esc(k.replace("_"," ").toUpperCase())}</b><br>${esc(h[k])}</p>`).join("")+
+    `<p style="color:var(--mut)">Orders are blocked on purpose while a halt is active. Review the account, then clear the halt. ${ks.includes("drawdown")?"Clearing the drawdown halt resets the peak-equity baseline to the current equity (the 10% limit then counts from today's balance). ":""}Trading stays OFF afterwards until you press Auto Trade ON.</p>`;
+  const r=await askDialog({title:"Trading is halted",body,buttons:[{label:"Close",value:false},{label:"Review and clear…",value:true,cls:"primary"}]});
+  if(!r||!r.value)return true;
+  if(h.drawdown){ if(!await askConfirm("Clear drawdown halt","Drawdown halt: "+h.drawdown+"\n\nConfirm you have reviewed the account. The peak-equity baseline will be reset to the current equity.","Clear halt"))return true; await api("/api/halts/drawdown/clear",{body:{}}); }
+  for(const k of ["order_unconfirmed","protection_failed"]) if(h[k]){ if(!await askConfirm("Clear "+k.replace("_"," ")+" halt","Verify this in the terminal first:\n"+h[k],"Clear halt"))return true; await api("/api/halts/"+k+"/clear",{body:{}}); }
+  if(h.emergency){ const x=await askText("Reset emergency stop","Type RESET to clear the emergency stop. Trading will stay OFF until you re-enable it.","RESET","Reset"); if(x===null||x===false)return true; await api("/api/emergency_reset",{body:{confirm:x}}); }
+  toast("Halts cleared — press Auto Trade ON when ready"); invalidate(); poll(); return true; }
+const manualTrade=guard(async side=>{ if(!dashSym){toast("Pick a symbol first",true);return} if(!S||!S.account){toast("Attach to MT5 first",true);return}
+  if(await haltDialog())return;
+  const fx=S.settings_exit_mode==="fixed_pips";
+  if(!await askConfirm("Manual "+side+" "+dashSym,`Account: ${S.account.mode} ${S.account.login}\nSize: risk ${S.settings_risk_pct}% of equity (computed from the stop)\nStop loss: ${fx?S.settings_sl_pips+" pips (your setting)":"2 x ATR from entry"}\nTake profit: ${fx?S.settings_tp_pips+" pips (your setting)":S.settings_rr+"R"}\n\nThe same risk, spread and margin checks as automatic trades apply. You can lose money. Place this order now?`,"Place "+side,side==="BUY"?"primary":"danger"))return;
+  const r=await api("/api/manual_order",{body:{symbol:dashSym,side,confirm:true}});
+  toast(r.ok?`Manual ${side} ${dashSym}: ${r.outcome}`:`Manual ${side} not placed: ${r.reason||r.outcome}`,!r.ok); poll(); });
 let dashTimer=null,dashLive=null,dashData=null,dashBusy=false,dashLoadedAt=0,dashSym=LS.get("dashSym","");
 async function dashLoadChart(){ if(dashBusy||!dashSym)return; dashBusy=true;
   try{dashData=await api("/api/chart?symbol="+encodeURIComponent(dashSym)+"&bars=120");dashLoadedAt=Date.now();drawChart("#dC",dashData)}catch(e){const i=$("#dI");if(i)i.textContent="Chart unavailable: "+e.message}finally{dashBusy=false} }
@@ -241,9 +259,10 @@ function drawDashboard(){
         <label>Timeframe:</label><select data-qs="timeframe">${opts(["M5","M15","M30","H1"].map(x=>[x,x]),S.settings_tf)}</select>
         <label>Strategy:</label><select disabled><option>Confluence</option></select></div></div>
      <div class="row" style="flex-wrap:nowrap;gap:10px;align-items:center"><button class="bigem" id="bigEm" style="flex:1.1">&#9632; EMERGENCY STOP</button>
-      <div style="flex:1" class="${halted?"bad":(ready?"ok":"warn")}">${halted?"&#9888;&#65039; Halted — see alert above":(!a?"&#9675; Not connected to MT5":(m==="OFF"?"&#9679; Ready — Auto Trade is OFF (analysis only)":"&#9989; Bot Ready for Trading"))}</div></div>
+      <div style="flex:1" class="${halted?"bad":(ready?"ok":"warn")}">${halted?"<a href=\"#\" id=\"haltLink\" style=\"color:inherit;text-decoration:underline\">&#9888;&#65039; Halted — click to review &amp; clear</a>":(!a?"&#9675; Not connected to MT5":(m==="OFF"?"&#9679; Ready — Auto Trade is OFF (analysis only)":"&#9989; Bot Ready for Trading"))}</div></div>
      <div class="row mt"><button class="btn sm" id="cAuto">Attach to MT5</button><button class="btn sm" id="cOff">Disconnect</button>${S.last_error?`<span class="help warn">Last error: ${esc(S.last_error)}</span>`:""}</div>`;
-    $("#atOn").onclick=guard(async()=>{ if(!S.account){toast("Attach to MT5 first",true);return} await setMode(S.account.mode==="REAL"?"REAL":"DEMO"); invalidate(); poll() });
+    $("#atOn").onclick=guard(async()=>{ if(!S.account){toast("Attach to MT5 first",true);return} if(await haltDialog())return; await setMode(S.account.mode==="REAL"?"REAL":"DEMO"); invalidate(); poll() });
+    const hl=$("#haltLink"); if(hl)hl.onclick=e=>{e.preventDefault();guard(haltDialog)()};
     $("#atOff").onclick=guard(async()=>{await setMode("OFF");invalidate();poll()});
     $("#bigEm").onclick=doEmergency;
     $("#cAuto").onclick=guard(async()=>{const r=await api("/api/connect",{body:{}});toast("Connected to "+r.account.mode+" account "+r.account.login);poll()});

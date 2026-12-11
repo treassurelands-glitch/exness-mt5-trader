@@ -106,3 +106,9 @@ Tell me to revert any of these.
 
 ## Compact window
 - Default window 720x480 (min 600x400); the 1200x800 layout is scaled down (50-100%) to fit, so the dashboard looks the same, only smaller. Checked in a browser against the simulator at 720x480 and 960x600 (no scroll, no console errors). Not checked in the real WebView2 window.
+
+## Halt dialog, manual buttons, arm-now (latest)
+- Found from a user screenshot: a drawdown halt (20% vs 10% limit) plus a latched emergency stop blocked every order by design, with no clear explanation. Auto Trade ON and BUY/SELL now open a "Trading is halted" dialog with a review-and-clear flow (drawdown clear, typed RESET for emergency); trading stays OFF afterwards.
+- Bug fixed: `manualTrade` had been lost in the layout rewrite (BUY/SELL did nothing); restored. Also fixed: the chart symbol stayed empty when the page loaded before the first scan (chart blank, "Pick a symbol first"); now retried. Also fixed: chained in-app dialogs were cancelled by a stale close event.
+- Auto Trade ON now acts within one scan cycle (~5 s) on a signal already accepted for the latest closed candle (one pass only), through `_execute`, so every gate (signal age, duplicate, spread, risk, halts) still applies. tests/test_arm_now.py (simulator only). The signal-age setting (default 0.5 candle) still blocks older signals.
+- Browser-checked against the simulator only; not verified on a real MT5/Exness DEMO.

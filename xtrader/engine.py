@@ -74,6 +74,7 @@ class Engine:
         self._last_service = 0.0
         self._checked: dict[str, tuple] = {}
         self.cache: dict[str, dict] = {}
+        self._arm_pass = False                       # set when the user arms execution: act at once on signals already accepted for the latest candle
         self._trend_checked: dict[int, str] = {}
         self._inflight: set[str] = set()
         self.last_cycle_ms = 0.0
@@ -227,6 +228,7 @@ class Engine:
                 if c.get("ack") is not True:
                     raise ModeError("You must acknowledge that real money can be lost")
             self.mode, self.armed_login = mode, a.login
+            self._arm_pass = True
             self.log("WARN" if mode == "REAL" else "INFO", f"Execution ENABLED: {mode} on account {a.login} ({a.server}) by explicit user action")
             return self.mode_info()
 
@@ -364,7 +366,11 @@ class Engine:
             self.log("ERROR", f"Equity guard error: {type(e).__name__}: {e}")
         if self.mode != "OFF":
             self._manage(acct)
-        self._scan(acct)
+        try:
+            self._scan(acct)
+        finally:
+            if self.mode != "OFF" or self._arm_pass:
+                self._arm_pass = False           # one pass only; later signals follow the normal per-candle path
 
     def _check_account_consistency(self, acct: Account):
         if self.mode == "OFF":
@@ -569,6 +575,14 @@ class Engine:
         c0 = self.cache.get(sp.name)
         if c0 and c0["bar_end"] >= boundary:                              # already analysed this candle: nothing new to fetch
             self._row(sp, checked_at=self.now_utc())
+            if self._arm_pass and self.mode != "OFF" and c0["decision"].accepted:
+                # Auto Trade was just switched on: a signal already accepted on the latest closed candle is acted on now instead of
+                # waiting for the next candle. It goes through _execute, so every gate (signal age, duplicate, spread, risk, halts) still applies.
+                d0 = c0["decision"]
+                aid = self.db.audit(sp.name, d0.timeframe, d0.bar_time, d0.side, "SETUP", True, "Auto Trade armed: acting on current signal | " + d0.summary, {"decision": d0.to_dict(), "mode": self.mode})
+                outcome = self._execute(d0, sp, acct, c0["bar_end"], aid)
+                self._row(sp, state="TRADED" if outcome in ("FILLED", "PARTIAL") else "ACCEPTED", summary=d0.summary + " | " + outcome)
+                self.log("INFO", f"Auto Trade armed - {sp.name} {d0.side} current signal: {outcome}")
             return
         last = self._checked.get(sp.name)
         if last and last[0] == boundary and time.time() - last[1] < 60:   # no new candle yet (market closed / feed lag): re-check each minute
